@@ -77,9 +77,10 @@ and enriched in rare classes), and neighbouring frames can remain in training.
 
 Dataset properties that matter for interpreting the results:
 
-- **Class imbalance.** Classes range from 3 to 1,071 boxes. Aggregate mAP is
-  dominated by the common classes, so per-class results are reported
-  separately (Section 6.3).
+- **Class imbalance.** Classes range from 3 to 1,071 boxes. COCO mAP weights
+  evaluated classes equally, but AP estimates are less stable for classes with
+  few test instances. Section 6.3 proposes reporting per-class AP alongside
+  test instance counts.
 - **Small objects.** In the dataset audit, 46.7% of boxes are COCO "small" at
   original resolution, and 41.5% are smaller than 16 px when the longer image
   side is scaled to 640 px (18.6% at 960 px). The stretched 640 x 640 input used
@@ -527,20 +528,27 @@ limitations are written up in
 
 #### Evaluation
 
-The archived test predictions can be re-scored on any machine, without a GPU or
-the weights:
+Re-score the archived test predictions from the repository root. The replay
+requires the prepared COCO annotations and the archived prediction and metrics
+JSON files, but no GPU or model weights.
+
+To reproduce the **reported YOLO11s test mAP@[.50:.95] of 0.7033**, use the
+checkpoint selected by validation AP:
 
 ```bash
 python -m pip install pycocotools==2.0.11
-python scripts/YOLO11s/evaluate/replay_coco.py --split test
 python scripts/YOLO11s/evaluate/replay_coco.py --split test --track max_val_ap_pilot
 ```
 
-By default the script recomputes the COCO metrics of the lowest-validation-loss
-run from `outputs/yolo11s/min_val_loss/test_predictions.json` and checks them
-against the recorded `test_metrics.json` (tolerance 1e-8). `--track
-max_val_ap_pilot` replays the reported validation-AP checkpoint instead. The
-metrics of the two tracks must not be mixed up.
+To replay the **historical lowest-validation-loss checkpoint** instead:
+
+```bash
+python scripts/YOLO11s/evaluate/replay_coco.py --split test --track min_val_loss
+```
+
+The script also defaults to `min_val_loss` when `--track` is omitted.
+Each replay checks its metrics against the matching archived `test_metrics.json`
+with an absolute tolerance of `1e-8`.
 
 #### Loss plot and single-image visualization
 
@@ -955,7 +963,7 @@ predictions should be read alongside the provided annotations.
 | Training recipes differ between the models (optimizer and schedule, batch-norm handling, resize interpolation, platform) | Part of an accuracy difference may come from the recipe, not the architecture | The differences are disclosed (Section 4). Test the most influential one with a controlled variant, for example Faster R-CNN with frozen backbone batch norm as in RT-DETR; in the longer term, train all three through one shared harness with matched settings |
 | The checkpoint rule was changed after test scores were seen (RT-DETR, Faster R-CNN), and YOLO11s is scored with one class per box | The test scores of the loss-selected checkpoints had been viewed before the validation-mAP rule was adopted, and YOLO11s's mAP@.50 may be understated | Re-score YOLO11s with multi-label NMS (inference only, for example through Ultralytics' validation mode with `conf=0.001`, saving COCO-format predictions). Treat the independent test set (Section 6.1) as the first evaluation not seen during selection |
 | Checkpoints are selected by validation mAP from candidate sets of different sizes | RT-DETR has 3 candidates, Faster R-CNN about 8 and YOLO11s 50, so a model with more candidates has more chances to catch a lucky peak. The validation set is small (255 images) and not scene-aware, so the choice can favour later, more memorized checkpoints | Score every fifth epoch for all three models (a future RT-DETR run should save every epoch) |
-| Class imbalance: some classes have very few test boxes | Aggregate mAP is dominated by common classes, and AP for rare classes is unreliable | Per-class AP with class-frequency tiers (the audit's A/B/C split by box count), a confusion matrix covering mirror-image pairs and similar-sign groups (speed limits, vehicle restrictions), and a flag on classes with fewer than 10 test boxes. For training, collect more images of rare classes and consider class-balanced sampling |
+| Class imbalance: some classes have very few test boxes | AP estimates are less stable for classes with few test instances, and the overall mAP can hide which classes perform poorly | Per-class AP with class-frequency tiers (the audit's A/B/C split by box count), a confusion matrix covering mirror-image pairs and similar-sign groups (speed limits, vehicle restrictions), and a flag on classes with fewer than 10 test boxes. For training, collect more images of rare classes and consider class-balanced sampling |
 | The validation split is class-aware but not scene-aware | Validation scores are optimistic and favour checkpoints that fit the training scenes, which makes checkpoint selection less reliable | Use the group-aware validation cut from the audit (Section 6.1, item 2) |
 | Speed is measured on one GPU under PyTorch, with FP16 through autocast and CPU-side preprocessing | Rankings may change with other precision settings, export formats or hardware, and the YOLO11s FP16 figure is conservative | Benchmark true half-precision weights (`model.half()`) and GPU-side resizing, then export to ONNX or TensorRT on the same GPU |
 | Model scales are not matched (YOLO11s has 9.4 M parameters, the other two about 43 M) | Speed and accuracy differences mix architecture with capacity | Train scale-matched variants (for example YOLO11m or YOLO11l) under the same protocol and compare at similar parameter counts; benchmark exported runtimes (ONNX, TensorRT) with true half-precision weights |
