@@ -8,28 +8,36 @@ Final project by Group 5 for the Introduction to Computer Science course
 | | |
 |---|---|
 | Task | Object detection of 52 Vietnamese traffic-sign classes (COCO bounding boxes) |
-| Models | RT-DETR R50vd, Faster R-CNN (ResNet-50 FPN v2) and YOLO11s are trained and evaluated |
-| Shared protocol | Same train/validation/test split, 640 x 640 stretched input, no augmentation, 50 epochs, COCO-pretrained weights, checkpoint selection by validation mAP, `pycocotools` COCO evaluation (YOLO11s differences are listed in Section 4) |
-| Main result | On the test split, RT-DETR reaches mAP@[.50:.95] 0.759, versus 0.728 for Faster R-CNN and 0.703 for YOLO11s |
-| Speed | On one Tesla T4 at batch size 1, end to end: YOLO11s 19.6 ms (FP32) / 23.2 ms (FP16), RT-DETR 72.4 / 63.4 ms, Faster R-CNN 116.6 / 55.9 ms |
-| Outputs | `outputs/` is not tracked by git; its contents are in the Kaggle dataset [trkiwn-working-repo](https://www.kaggle.com/datasets/kiennt25/trkiwn-working-repo/) |
-| How to read it | Scores measure performance on held-out frames from the collected scenes (see Section 6); removing near-duplicate test frames changes them by about 0.01 mAP at most (Section 5) |
+| Models | Primary comparison: RT-DETR R50vd, Faster R-CNN (ResNet-50 FPN v2) and YOLO26x. Supplementary compact baseline: YOLO11s |
+| Shared protocol | Same train/validation/test split, 640 x 640 stretched input, no augmentation, 50 epochs, COCO-pretrained weights, checkpoint selection by validation mAP, `pycocotools` COCO evaluation (model-specific differences are listed in Section 4) |
+| Main result | On the test split, RT-DETR reaches mAP@[.50:.95] 0.7591, versus 0.7435 for YOLO26x and 0.7280 for Faster R-CNN; the compact YOLO11s baseline reaches 0.7033 |
+| Speed | On one Tesla T4 at batch size 1, end to end (FP32 / FP16 autocast): RT-DETR 72.4 / 63.4 ms, Faster R-CNN 116.6 / 55.9 ms, YOLO26x 101.8 / 36.7 ms (separate session), compact YOLO11s 19.6 / 23.2 ms. The three historical models use earlier loss-selected weights for these timings |
+| Outputs | `outputs/` is not tracked by git; historical contents are in the Kaggle dataset [trkiwn-working-repo](https://www.kaggle.com/datasets/kiennt25/trkiwn-working-repo/). YOLO26x evidence is in [scripts/YOLO26x/evidence/track_a/](scripts/YOLO26x/evidence/track_a/) and the [run archive on Google Drive](https://drive.google.com/drive/folders/1zJzBO-BzzXuIc5rnF8Hb1wpaDILniVyo) |
+| How to read it | Scores measure performance on held-out frames from the collected scenes (see Section 6); removing near-duplicate test frames changes the observed mAP by at most about 0.017 across these four runs (Section 5) |
 
 ## 1. Introduction
 
 This project compares object-detection models on Vietnamese traffic-sign
 images under a shared dataset, training/validation protocol, and COCO
-evaluation. All three pipelines (RT-DETR, Faster R-CNN and YOLO11s) are
-complete. A benchmark script (`scripts/benchmark/`) compares inference speed
-and model size (latency, FPS, parameters, FLOPs, weight size) for all three
-models on one GPU, so that accuracy and cost can be discussed together.
+evaluation. All four pipelines (RT-DETR, Faster R-CNN, YOLO26x and YOLO11s) are
+complete. The primary comparison is between three higher-capacity detectors:
+RT-DETR, Faster R-CNN and YOLO26x. YOLO11s remains a supplementary compact
+baseline for the accuracy-cost trade-off, not a fourth capacity-matched primary
+model. A benchmark script (`scripts/benchmark/`) compares inference speed and
+model size (latency, FPS, parameters, FLOPs, weight size) for the original three
+models on one GPU. YOLO26x reuses the same timing harness in a separate run on
+one Tesla T4; a matched four-model benchmark of the reported accuracy
+checkpoints remains future work.
 Edge-device deployment is outside the scope of this project and is listed as
 possible future work.
 
 The project is an exploratory course study of detector behaviour on a public
-dataset. It is a controlled comparison of three standard detectors on one
-dataset, not a new method, and its findings are intended for model comparison;
-they are not a validated driving system.
+dataset. It is a controlled comparison of three primary detectors and one
+supplementary compact detector on one dataset, not a new method, and its
+findings are intended for model comparison; they are not a validated driving
+system. The primary models are closer in capacity than the original three,
+but differences in parameter count, training recipe and inference remain;
+the comparison is not a capacity-matched, architecture-only ablation.
 
 ### Members
 
@@ -155,11 +163,22 @@ run used a single Colab GPU; its exact model is recorded in the
 `visible_cuda_devices` field of the saved YOLO11s JSON files. The reported
 results correspond to repository commit `41a3983`.
 
+The YOLO26x Track A run (`yolo26x-track-a-full-01`) used Kaggle with two
+NVIDIA Tesla T4 GPUs, Python 3.13.16, PyTorch `2.11.0+cu130`, torchvision
+`0.26.0+cu130`, CUDA 13.0, Ultralytics `8.4.189`, pycocotools `2.0.11`, NumPy
+`2.1.3` and Pillow `13.0.0`. Its frozen input repository is commit
+`ef8f563e581c450ea55fe9c8ebfc3964d2a651bb`. The training configuration, exact
+Ultralytics revision and source hashes are in
+[spec.json](scripts/YOLO26x/evidence/track_a/spec.json). Install the separate
+[Kaggle dependency file](scripts/YOLO26x/requirements-kaggle.txt) in a matching
+environment, rather than replacing a working torch/CUDA installation with the
+local wheel example above.
+
 ## 4. Methodology
 
 ### Common experimental protocol
 
-All three runs (RT-DETR, Faster R-CNN and YOLO11s) share:
+All four runs (RT-DETR, Faster R-CNN, YOLO26x and YOLO11s) share:
 
 - Prepared train, validation, and test splits (the same annotation files)
 - 640 x 640 image processing (images are resized to a square, not letterboxed)
@@ -193,6 +212,17 @@ YOLO11s predictions are generated in the Colab notebook, mapped back to
 original image coordinates, and scored with the same `COCOeval` settings;
 `replay_coco.py` re-scores the archived predictions.
 
+For YOLO26x, the evaluator uses the same historical Track A annotations and
+image IDs, resizes with Pillow bicubic stretch to 640 x 640, maps detections
+back to original-image coordinates, and converts labels 0-51 to COCO IDs
+1-52. The frozen protocol uses the one-to-many NMS branch, score floor 0.001,
+class-aware NMS at IoU 0.7, one class per candidate box and a global cap of 100
+detections per image. `evaluate_yolo26x.py` checks the archived predictions and
+replays the same `pycocotools.COCOeval` bbox statistics. COCOeval's category-aware
+`maxDets` settings (1, 10, 100) and the models' global prediction caps are
+separate controls; identical COCOeval settings do not remove all differences
+in postprocessing.
+
 For Faster R-CNN, the exporter maps boxes from the 640 x 640 network input
 back to original image coordinates and uses labels 1-52 directly as COCO
 category IDs; torchvision clips boxes to the image. The exporter sets the
@@ -216,16 +246,17 @@ Reported metrics are:
 
 ### Checkpoint selection
 
-All three models train for the same 50 epochs, and the reported checkpoint is
+All four models train for the same 50 epochs, and the reported checkpoint is
 chosen afterwards, using validation data only. The rule is the highest validation
 mAP@[.50:.95] among the checkpoints saved during training. The candidates are
 RT-DETR epochs 15, 49 and 50 (only three are kept), Faster R-CNN epochs 20 to 50
-in steps of five plus epoch 22 (`best.pt`), and YOLO11s all 50 epochs (selected
-by validation COCO AP). The selected epochs are RT-DETR 50, Faster R-CNN 40 and
-YOLO11s 36.
+in steps of five plus epoch 22 (`best.pt`), YOLO26x epochs 5 to 50 in steps of
+five (10 candidates, specified before training), and YOLO11s all 50 epochs
+(selected by validation COCO AP). The selected epochs are RT-DETR 50, Faster
+R-CNN 40, YOLO26x 25 and YOLO11s 36.
 
-**Why the rule was changed.** The first rule was the lowest validation loss.
-Loss and mAP can disagree, and the three models use different loss definitions
+**Why the rule was changed.** For the original comparison, the first rule was the lowest validation loss.
+Loss and mAP can disagree, and the models use different loss definitions
 that cannot be compared with each other. A validation check showed that Faster
 R-CNN's validation mAP kept rising by about 0.04 after its loss minimum, so the
 loss rule picked a checkpoint that understated the model. Choosing by validation
@@ -234,7 +265,7 @@ model.
 
 **What difference it makes.** Test mAP@[.50:.95] changed by +0.002 for RT-DETR,
 +0.033 for Faster R-CNN and +0.0001 for YOLO11s, so the rule matters mainly for
-Faster R-CNN. It helps the project in three ways: the three models are compared
+Faster R-CNN. It helped the original comparison in three ways: its three models are compared
 under one metric-based rule instead of three incompatible loss definitions;
 Faster R-CNN is no longer understated; and YOLO11s's pilot, which applied the
 rule from the start, is its reported result, which removes the mismatch between
@@ -246,22 +277,30 @@ prospective with respect to the new rule, although the new choices use validatio
 data only. The candidates are limited to the saved checkpoints and differ in
 number between models.
 
+For YOLO26x, maximum validation COCO mAP was fixed in the experiment
+specification before the run, with exact ties resolved in favour of the earlier
+epoch. The selected epoch 25 achieved validation mAP@[.50:.95] `0.723678`.
+The test protocol and checkpoint hash were frozen before evaluation. The
+historical test split and the other models' results were already known, so
+this does not make Track A a new independent or previously unseen study-level
+test set.
+
 ### Training configurations
 
-| | RT-DETR R50vd | Faster R-CNN | YOLO11s |
-|---|---|---|---|
-| Library | Hugging Face Transformers | torchvision | Ultralytics 8.4.189 |
-| Starting weights | `PekingU/rtdetr_r50vd` (COCO) | `FasterRCNN_ResNet50_FPN_V2_Weights.DEFAULT` (COCO) | COCO-pretrained `yolo11s.pt` |
-| Prediction head | Re-initialised for 52 labels (0-51, no background) | Replaced: 53 outputs (background + 52) | Rebuilt for 52 classes (the initializer has 80) |
-| Input | Resize to 640 x 640 (`RTDetrImageProcessor`, bilinear by default) | Resize to 640 x 640 (PIL, bicubic); boxes scaled to match | Images pre-resized to 640 x 640 (bicubic, stretched); `rect=False`, no padding |
-| Augmentation | None | None | None (mosaic, mixup, flips, HSV and geometric augmentation all set to 0) |
-| Optimizer | Trainer default (AdamW), lr `5e-5`, weight decay `1e-4` | SGD, lr `0.005`, momentum `0.9`, weight decay `5e-4` | AdamW, lr `0.000179` (the value Ultralytics' `optimizer=auto` computes for 52 classes), weight decay `5e-4` |
-| LR schedule | Trainer default linear decay, 100 warm-up steps | Step x0.1 at epochs 30 and 40, no warm-up | Ultralytics defaults (3 warm-up epochs, linear decay to 1% of the initial rate) |
-| Batch | 2 per device x accumulation 2 (8 on two GPUs) | 2 per device x accumulation 2 (8 on two GPUs) | 8 on one GPU |
-| Precision | FP16 | Mixed precision (AMP, FP16) | AMP |
-| Epochs | 50 | 50 | 50 |
-| Training platform | Kaggle (2 x T4) | Kaggle (2 x T4) | Google Colab |
-| Checkpoint rule | Highest validation mAP among epochs 15, 49 and 50: epoch 50 | Highest validation mAP among epochs 20 to 50: epoch 40 | Highest validation COCO AP over the 50 saved checkpoints: epoch 36 |
+| | RT-DETR R50vd | Faster R-CNN | YOLO26x | YOLO11s (compact) |
+|---|---|---| --- |---|
+| Library | Hugging Face Transformers | torchvision | Ultralytics 8.4.189 | Ultralytics 8.4.189 |
+| Starting weights | `PekingU/rtdetr_r50vd` (COCO) | `FasterRCNN_ResNet50_FPN_V2_Weights.DEFAULT` (COCO) | COCO-pretrained `yolo26x.pt` | COCO-pretrained `yolo11s.pt` |
+| Prediction head | Re-initialised for 52 labels (0-51, no background) | Replaced: 53 outputs (background + 52) | Dual one-to-many and one-to-one heads adapted to 52 classes (initializer: 80) | Rebuilt for 52 classes (the initializer has 80) |
+| Input | Resize to 640 x 640 (`RTDetrImageProcessor`, bilinear by default) | Resize to 640 x 640 (PIL, bicubic); boxes scaled to match | Images pre-resized to 640 x 640 (PIL, bicubic stretch); `rect=False`, no padding | Images pre-resized to 640 x 640 (bicubic, stretched); `rect=False`, no padding |
+| Augmentation | None | None | None (mosaic, mixup, cutmix, copy-paste, flips, HSV, geometry and custom augmentations disabled) | None (mosaic, mixup, flips, HSV and geometric augmentation all set to 0) |
+| Optimizer | Trainer default (AdamW), lr `5e-5`, weight decay `1e-4` | SGD, lr `0.005`, momentum `0.9`, weight decay `5e-4` | AdamW, lr `0.000179`, weight decay `5e-4` (explicit configuration) | AdamW, lr `0.000179` (the value Ultralytics' `optimizer=auto` computes for 52 classes), weight decay `5e-4` |
+| LR schedule | Trainer default linear decay, 100 warm-up steps | Step x0.1 at epochs 30 and 40, no warm-up | 3 warm-up epochs, linear decay to 1% of the initial rate | Ultralytics defaults (3 warm-up epochs, linear decay to 1% of the initial rate) |
+| Batch | 2 per device x accumulation 2 (8 on two GPUs) | 2 per device x accumulation 2 (8 on two GPUs) | Global batch 4 (2 per GPU), `nbs=8`, nominal accumulation 2 after warm-up | 8 on one GPU |
+| Precision | FP16 | Mixed precision (AMP, FP16) | AMP | AMP |
+| Epochs | 50 | 50 | 50 | 50 |
+| Training platform | Kaggle (2 x T4) | Kaggle (2 x T4) | Kaggle (2 x T4) | Google Colab |
+| Checkpoint rule | Highest validation mAP among epochs 15, 49 and 50: epoch 50 | Highest validation mAP among epochs 20 to 50: epoch 40 | Highest validation COCO mAP at epochs 5, 10, ..., 50: epoch 25 | Highest validation COCO AP over the 50 saved checkpoints: epoch 36 |
 
 Each model was trained with one configuration; no per-model hyperparameter
 search is reported.
@@ -271,7 +310,8 @@ search is reported.
 - **Class indices.** RT-DETR uses labels 0-51 (COCO category ID minus one,
   no background class). Faster R-CNN uses labels 1-52 with 0 reserved for
   background (53 outputs). Evaluators convert both back to COCO category IDs
-  1-52.
+  1-52. YOLO26x and YOLO11s also use zero-based class indices and export the
+  COCO category ID as the class index plus one.
 - **GPU count and effective batch size.** The effective batch size is
   per-device batch x accumulation x number of GPUs: 8 on two GPUs and 4 on
   one, with the same learning rate. The reported RT-DETR checkpoint step is
@@ -304,7 +344,85 @@ search is reported.
   recent ones (`save_total_limit=3`). Faster R-CNN saves `best.pt` and a
   checkpoint every five epochs.
 
+### YOLO26x run and differences from the other models
+
+YOLO26x is the higher-capacity YOLO model in the primary comparison. It starts
+from the official COCO-pretrained `yolo26x.pt`, with a 52-class head and the
+unchanged historical VNTS v8 prepared split (Track A). The archived
+[specification](scripts/YOLO26x/evidence/track_a/spec.json) records the prepared
+dataset fingerprint
+`982be2668cb4b74f4dcefa80dbafb0388294574499cad30c92b439604594dbdc` and the
+annotation SHA-256 values for all three splits. The run contains 2,297 training,
+255 validation and 639 test images, with 5,638, 1,051 and 1,645 boxes,
+respectively. The audit found no exact image overlap across splits but still
+found 349 test images with a dHash neighbour at distance at most 6 in the
+training or validation data. No independent-scene Track B result is claimed.
+
+- **Preprocessing and training.** The images are staged at 640 x 640 with RGB
+  Pillow bicubic stretch and matching label geometry, without augmentation.
+  The frozen recipe uses AdamW, `lr0=0.000179`, `weight_decay=0.0005`,
+  `warmup_epochs=3`, `lrf=0.01`, `seed=42`, deterministic mode, AMP and a fixed
+  50-epoch budget with early stopping disabled. The global microbatch is 4
+  (`batch=4`, two images per T4 GPU) and `nbs=8`. The recorded accumulation is
+  dynamic during warm-up (1, then 1/2, then 2); after warm-up the nominal
+  effective batch size is 8, apart from the incomplete final microbatch. The
+  [50-epoch history](scripts/YOLO26x/evidence/track_a/epochs.json) records 14,793
+  successful optimizer updates and 13 AMP-skipped attempts. Therefore equal
+  nominal batch sizes do not imply identical update counts for the models.
+- **Loss definitions.** YOLO26x has a DFL-free (`reg_max=1`) regression head.
+  Its instrumented dual-head objective records the gain-weighted box,
+  classification and LTRB L1 loss components (the configuration key `dfl`
+  controls the L1 term in this implementation). The `WeightedDiagnostics`
+  criterion combines the one-to-many and one-to-one objectives using the
+  progressive head weights. The recorded total is the sum of those weighted
+  components, not a DFL loss. Training values are rank-0 iteration means and
+  validation values are rank-reduced batch means as recorded by the trainer.
+  These loss values are for within-run diagnostics, not comparisons against
+  RT-DETR, Faster R-CNN or YOLO11s.
+- **Checkpoint selection and history.** Native validation was enabled every
+  epoch (`val=True`), and the ten predeclared candidates were independently
+  evaluated on validation with the common COCO scorer. Epoch 25 has the
+  highest validation COCO AP (0.723678); the minimum recorded native
+  validation loss occurs at epoch 20 (1.50920), not epoch 25 (1.53106).
+  [training/results.csv](scripts/YOLO26x/evidence/track_a/training/results.csv),
+  `epochs.json`, [training_complete.json](scripts/YOLO26x/evidence/track_a/training_complete.json)
+  and [selection.json](scripts/YOLO26x/evidence/track_a/selection.json) preserve
+  the 50-epoch records and candidate lineage. Dense native mAP and the ten
+  offline COCO AP measurements are different series.
+- **Inference settings.** Although YOLO26 supports end-to-end NMS-free
+  detection, the reported Track A result uses the frozen one-to-many branch
+  with class-aware NMS, IoU 0.7, score floor 0.001, `multi_label=False` and
+  global maximum 100 predictions per image. This matches the historical
+  YOLO11s prediction profile, not the NMS-free RT-DETR architecture or the
+  Faster R-CNN NMS threshold. Validation selection, final test evaluation and
+  the YOLO26x benchmark all use this branch and its frozen settings. Fusion
+  is applied to a disposable inference instance after branch selection; the
+  unfused checkpoint retains both heads. The one-to-one NMS-free inference
+  result and multi-label sensitivity are not reported as completed experiments.
+- **Capacity and provenance.** The trained 52-class YOLO26x model has
+  58,928,688 unfused parameters and 55,693,608 parameters in the fused active
+  NMS graph. The corresponding values are about 58.93 M and 55.69 M. The
+  historical RT-DETR and Faster R-CNN model counts are about 42.8 M and 43.5 M;
+  YOLO11s has about 9.4 M. YOLO26x narrows the capacity disparity relative to
+  the compact baseline but is not exactly parameter-matched to either primary
+  competitor.
+- **Recovery.** The workflow supports explicit preflight, smoke training,
+  cross-session recovery and a separate full training run. The smoke audit
+  recorded successful preprocessing, forward/backward, native validation,
+  checkpoint and epoch-1-to-2 recovery checks. The full run's separate
+  training-completion and validation-selection records establish completion
+  of all 50 epochs and ten candidate scores. A resumable training snapshot
+  includes optimizer/scaler/EMA state and history; the selected lightweight
+  epoch-25 candidate is for inference, not full-state training recovery.
+  Exact replay of a resumed run is not guaranteed: the native format does not
+  preserve every RNG state, the scheduler object or pending gradients.
+
 ### YOLO11s run and differences from the other two models
+
+YOLO11s is retained as the supplementary compact baseline. The historical
+comparison and both checkpoint-selection tracks below are preserved as evidence
+of the earlier run; references here to the other two models mean RT-DETR and
+Faster R-CNN in that original comparison.
 
 YOLO11s was trained with Ultralytics 8.4.189 on the same prepared split
 (identical image bytes and annotations) with the settings in the table above.
@@ -490,7 +608,136 @@ python "scripts/Faster R-CNN/visualisation/visualise_rcnn.py" \
 If `--output` is omitted, the image is saved under
 `outputs/predictions/faster_rcnn/`.
 
+### YOLO26x
+
+#### Training and checkpoint selection
+
+The original 50-epoch Kaggle run is documented by the
+[training notebook](https://www.kaggle.com/code/khangtranvangia/yolo26x/edit)
+(access requires the run owner's permissions), the
+[YOLO26x module README](scripts/YOLO26x/README.md), and the
+[full evidence and checkpoint archive](https://drive.google.com/drive/folders/1zJzBO-BzzXuIc5rnF8Hb1wpaDILniVyo).
+The repository exposes the training runner at
+`scripts/YOLO26x/models/train_yolo26x.py` and keeps its frozen runtime under
+`scripts/YOLO26x/models/runtime/`. The checked-in
+[YOLO26x_Track_A.ipynb](scripts/YOLO26x/models/YOLO26x_Track_A.ipynb)
+replays archived validation and test detections on CPU; it is not the original
+full training notebook.
+
+For a new research run, use the pinned original data checkout rather than
+altering the historical run. From the newer code checkout, with the original
+prepared dataset available at the input checkout, the starting commands are:
+
+```bash
+git worktree add --detach ../vnts-track-a-input ef8f563e581c450ea55fe9c8ebfc3964d2a651bb
+python -m pip install -r scripts/YOLO26x/requirements-kaggle.txt
+RUNNER=scripts/YOLO26x/models/train_yolo26x.py
+INPUT=../vnts-track-a-input
+WORK=/kaggle/working/vgu_yolo26
+python "$RUNNER" PREFLIGHT --track A --repo "$INPUT" --work "$WORK"
+```
+
+The runner needs the prepared images and annotations in the input checkout.
+Use `SMOKE_TEST` and `SMOKE_RESTORE` to verify GPU training and recovery before
+starting a new full run. The module README documents `TRAIN`, `RESUME`,
+`SELECT_CHECKPOINT`, `EVALUATE_TEST`, `BENCHMARK`, `VISUALIZE` and `EXPORT`,
+including run IDs, available compute budget and persisted snapshots. Do not
+retrain the historical model merely to replay the published result, or use a
+candidate inference checkpoint to resume optimizer state.
+
+The predeclared validation candidates, scored by COCOeval rather than the
+native Ultralytics validation metric, are:
+
+| Epoch | Validation mAP@[.50:.95] |
+|---:|---:|
+| 5 | 0.588580 |
+| 10 | 0.675787 |
+| 15 | 0.683659 |
+| 20 | 0.713635 |
+| **25** | **0.723678** |
+| 30 | 0.719771 |
+| 35 | 0.714713 |
+| 40 | 0.716902 |
+| 45 | 0.715447 |
+| 50 | 0.714262 |
+
+Source: [validation/checkpoints.json](scripts/YOLO26x/evidence/track_a/validation/checkpoints.json).
+The selected weights are `candidates/epoch-25.pt`, available in the
+[run archive](https://drive.google.com/file/d/18DLj5IdVA3A9wuFdJltfdupO7IUeHJDr/view).
+The selected checkpoint SHA-256 is
+`ee239960f95108df596f935d434679b32588b5886160e05a2911780e7f48d3eb`.
+The run was completed to epoch 50; epoch 25 is the validation-selected
+candidate, not an early-stopping epoch. The published result uses a single
+training run with seed 42.
+
+#### Evaluation
+
+The evaluator can re-score the archived predictions without a GPU, weights or
+image files, provided that the original prepared COCO annotations are present:
+
+```bash
+python -m pip install pycocotools==2.0.11
+python scripts/YOLO26x/evaluate/evaluate_yolo26x.py --split validation
+python scripts/YOLO26x/evaluate/evaluate_yolo26x.py --split test
+```
+
+The two commands verify the recorded annotation and prediction fingerprints
+and all 12 COCO summary statistics. Expected mAP@[.50:.95] is `0.7236776358`
+on validation (255 images, 1,051 ground-truth boxes, 1,442 predictions) and
+`0.7435453641` on test (639 images, 1,645 ground-truth boxes, 2,317 predictions).
+The evidence for the final test includes
+[test/metrics.json](scripts/YOLO26x/evidence/track_a/test/metrics.json),
+[test/predictions.json](scripts/YOLO26x/evidence/track_a/test/predictions.json),
+[test/frozen_test.json](scripts/YOLO26x/evidence/track_a/test/frozen_test.json)
+and [test/complete.json](scripts/YOLO26x/evidence/track_a/test/complete.json).
+
+To generate fresh predictions from the selected checkpoint in the pinned
+GPU environment, use a new output directory:
+
+```bash
+python scripts/YOLO26x/evaluate/evaluate_yolo26x.py \
+  --split test \
+  --checkpoint /path/to/epoch-25.pt \
+  --device cuda:0 \
+  --output-dir outputs/yolo26x-replay/test-01
+```
+
+The inference loader checks the selected checkpoint hash, and fresh split
+inference verifies the image bytes and software versions. The CPU replay
+recomputes the metrics from stored detections; it is not a fresh GPU inference
+or training run.
+
+#### Loss plot and single-image visualization
+
+```bash
+python scripts/YOLO26x/visualisation/plot_checkpoint_selection.py \
+  --output-dir outputs/yolo26x-replay/figures-01
+
+python scripts/YOLO26x/models/predict_yolo26x.py \
+  --image path/to/image.jpg \
+  --checkpoint /path/to/epoch-25.pt \
+  --threshold 0.5
+
+python scripts/YOLO26x/visualisation/visualise_yolo26x.py \
+  --image path/to/image.jpg \
+  --checkpoint /path/to/epoch-25.pt \
+  --threshold 0.5 \
+  --output outputs/predictions/yolo26x/image_detected.png
+```
+
+The plot uses actual training/validation loss records, native validation
+metrics and the ten offline COCO candidate measurements, marking both the
+lowest native validation-loss epoch (20) and reported checkpoint (25). The
+archived figures are available in the run archive's `figures/` directory,
+including checkpoint selection, per-class AP, precision-recall, confusion
+matrix, object-size AP and qualitative detections. The demo uses a display
+threshold of 0.5 without changing the evaluation score floor of 0.001. Its
+JSON uses original-pixel `xyxy`, zero-based labels and COCO category IDs.
+
 ### YOLO11s
+
+The original YOLO11s experiment is retained as the compact supplementary
+baseline. Its commands, artifacts and both checkpoint rules are unchanged.
 
 #### Training and checkpoint selection
 
@@ -562,8 +809,10 @@ without `--output` it only prints the detections as JSON.
 
 ### Inference speed and model size benchmark
 
-All three models are timed through one harness,
-`scripts/benchmark/benchmark_inference.py`, in a single session on one GPU:
+The original three models (RT-DETR, Faster R-CNN and compact YOLO11s) were timed
+through one harness, `scripts/benchmark/benchmark_inference.py`, in a single
+session on one GPU. The following commands reproduce that historical benchmark,
+not the separate YOLO26x benchmark:
 
 ```bash
 python scripts/benchmark/benchmark_inference.py \
@@ -579,6 +828,19 @@ Add `--num-images 5 --warmup 2 --runs 10 --repeats 1` for a quick smoke test
 first. Results are written to `outputs/benchmark/` (`benchmark_results.json` and
 `benchmark_table.md`), and the plot to `outputs/plot/accuracy_vs_latency.png`.
 On a machine with two GPUs, only the device given by `--device` is used.
+
+The YOLO26x runner reuses this harness through
+`scripts/YOLO26x/models/runtime/speed.py`, with a branch-verified adapter and
+the validation-selected `epoch-25.pt`. Its archived result is
+[benchmark.json](scripts/YOLO26x/evidence/track_a/benchmark.json). The timing
+loop uses one Tesla T4, the historical 100-image sampling rule (seed 42),
+50 warm-up and 300 timed iterations, three repeats, FP32 and FP16 autocast.
+The YOLO26x benchmark was executed in a separate session and the archive's
+`matched_historical_checkpoints` field is null. It therefore provides a
+protocol-aligned, descriptive comparison, not a completed same-session
+comparison of all four accuracy checkpoints. The runner supports a future
+matched rebenchmark with `--historical-weights` and verified checkpoint
+manifests for RT-DETR epoch 50, Faster R-CNN epoch 40 and YOLO11s epoch 36.
 
 Protocol:
 
@@ -601,13 +863,20 @@ Protocol:
   with the NMS settings of the reported evaluation (IoU 0.7, at most 100
   detections, one class per box; `--yolo-multi-label` changes this).
   RT-DETR is NMS-free. Faster R-CNN keeps torchvision's NMS at IoU 0.5 and at
-  most 100 detections.
+  most 100 detections. YOLO26x uses the fused, active one-to-many NMS graph
+  with the same score floor, IoU 0.7, global cap 100 and one class per box
+  as the historical YOLO11s profile.
 - **Size and cost.** Parameters and FP32 weight size of the model as trained,
   GFLOPs from `torch.utils.flop_counter` (convolution and matrix-multiply
   operations only, so operations such as grid sampling and RoIAlign are not
   counted and the values are approximate; they are measured on a blank 640 x 640
   input, so Faster R-CNN's value depends on the number of region proposals), and
   peak GPU memory allocated by PyTorch (excluding the CUDA context).
+  For YOLO26x the archived row reports the unfused parameter count and the
+  FP32 weight size of the fused active graph; the weight-size convention is
+  thus not identical to the historical as-trained weight-size column. The
+  actual stored epoch-25 candidate file is about 118.6 MB, a separate value
+  from its estimated FP32 inference weight size (222.77 MB).
 
 The benchmark measures inference cost under PyTorch eager mode on the GPU used.
 It does not cover export formats (ONNX, TensorRT), edge devices or power.
@@ -615,7 +884,7 @@ It does not cover export formats (ONNX, TensorRT), edge devices or power.
 ### Clean-test and block-bootstrap analysis
 
 `scripts/analysis/clean_test_and_bootstrap.py` works directly on the saved test
-prediction files of the three reported checkpoints, so it needs no retraining and
+prediction files of the three historical reported checkpoints, so it needs no retraining and
 no GPU:
 
 ```bash
@@ -642,6 +911,20 @@ python scripts/analysis/clean_test_and_bootstrap.py \
 - **Options and output.** `--include-earlier-rule` adds the lowest-validation-loss
   checkpoints. Results are written to `outputs/analysis/clean_test_bootstrap.md`
   and `.json`.
+
+YOLO26x uses the same historical split and re-scores its saved predictions
+on the original distance-4 and distance-6 cohorts (407 and 290 images).
+The point estimates are stored in
+[test/filtered.json](scripts/YOLO26x/evidence/track_a/test/filtered.json).
+`scripts/YOLO26x/models/runtime/research.py` extends the paired bootstrap to
+all four prediction sets with the same image IDs, 10-frame blocks, 1,000
+replicates and seed 42, accepting the historical prediction archive through
+`--historical-predictions`. The
+[YOLO26x module README](scripts/YOLO26x/README.md#comparison-with-the-other-detectors)
+reports the full-test paired interval for YOLO26x minus Faster R-CNN. The full
+four-model bootstrap JSON is not included in the checked-in Track A evidence;
+Section 5 therefore retains all historical intervals and explicitly distinguishes
+new point estimates from the available published interval.
 
 ### Loss visualization and checkpoint selection
 
@@ -675,6 +958,16 @@ are therefore chosen by validation mAP (Section 4). The loss curves remain usefu
 for monitoring training: they show that RT-DETR's final checkpoint is more
 overfit in loss terms.
 
+For YOLO26x, `scripts/YOLO26x/visualisation/plot_checkpoint_selection.py`
+reads the archived 50-epoch history and ten candidate COCO AP values (see its
+model section). The lowest native validation loss is `1.50920` at epoch 20,
+whereas the highest offline validation COCO mAP is `0.723678` at epoch 25.
+By epoch 50, the recorded training loss is `0.21800` and validation loss is
+`1.58086`. Native loss and native mAP are diagnostics; the reported checkpoint
+is determined by the independently computed common COCO metric. The complete
+candidate score list and training/validation histories are retained, unlike
+the original loss-only plot of compact YOLO11s.
+
 ### Project structure and dependencies
 
 ```text
@@ -687,6 +980,15 @@ scripts/
     models/                       # Faster R-CNN training and prediction
     evaluate/                     # Faster R-CNN COCO evaluation
     visualisation/                # Faster R-CNN image visualization
+  YOLO26x/
+    README.md                     # Training, replay and reproduction instructions
+    models/                       # Kaggle runner, loader, predictor, replay notebook
+      runtime/                    # Frozen training/evaluation/benchmark/analysis code
+    evaluate/                     # COCO validation and test replay or fresh inference
+    visualisation/                # Checkpoint-selection plot and image visualization
+    evidence/track_a/             # Frozen specs, epoch history, selected metrics and benchmark
+    tests/                        # Layout, history, selection and COCO replay checks
+    requirements-kaggle.txt       # Run-specific environment dependencies
   YOLO11s/
     models/                       # Colab notebook: training, selection and test evaluation
     evaluate/                     # Replay and verify archived COCO evaluation
@@ -719,6 +1021,10 @@ requirements.txt
 The `outputs/` folder is not tracked by git because it holds checkpoints, predictions and
 other large files. To see the outputs, use the Kaggle dataset [trkiwn-working-repo](https://www.kaggle.com/datasets/kiennt25/trkiwn-working-repo/),
 which serves as the online working repository alongside GitHub.
+YOLO26x's smaller reproducibility artifacts are tracked under
+`scripts/YOLO26x/evidence/track_a/`; its larger weights, recovery snapshots and
+figures are stored in the separate
+[YOLO26x run archive](https://drive.google.com/drive/folders/1zJzBO-BzzXuIc5rnF8Hb1wpaDILniVyo).
 
 See [requirements.txt](./requirements.txt) for project dependencies. PyTorch
 and torchvision wheels remain platform- and CUDA-specific.
@@ -746,6 +1052,27 @@ names the correct paths. `test_benchmark_core.py` checks the benchmark's
 statistics, timing loop and output files with fake models, and
 `test_bootstrap_core.py` checks the bootstrap's COCO computation against pycocotools.
 
+For YOLO26x, run the repository layout and CPU replay checks from the root:
+
+```bash
+python -m unittest discover -s scripts/YOLO26x/tests -v
+```
+
+The layout suite needs NumPy, Pillow, pycocotools and the prepared validation
+and test annotation files. `PROJECT_ROOT` can point to a separate prepared-data
+checkout. The archived runtime tests additionally require the pinned torch and
+Ultralytics environment:
+
+```bash
+python -m unittest discover -s scripts/YOLO26x/models/runtime/tests -v
+```
+
+The source, dataset, environment, preprocessing, forward/backward, native
+validation, checkpoint and cross-session smoke recovery checks were recorded
+in the run archive. Training and evaluation completion are supported separately
+by `training_complete.json`, `selection.json` and `test/complete.json`; a
+successful smoke check alone is not proof of full training.
+
 ## 5. Results and evaluation
 
 The table reports test-set COCO results. Validation data was used for
@@ -755,25 +1082,46 @@ checkpoint selection only and is not part of the reported comparison.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | RT-DETR R50vd | 0.7591 | 0.9758 | 0.9065 | 0.7015 | 0.8086 | 0.8844 | 0.8169 |
 | Faster R-CNN | 0.7280 | 0.9637 | 0.8994 | 0.6968 | 0.7752 | 0.8623 | 0.7808 |
+| YOLO26x | 0.7435 | 0.9552 | 0.8969 | 0.6921 | 0.7921 | 0.8057 | 0.7785 |
 | YOLO11s | 0.7033 | 0.9242 | 0.8437 | 0.6875 | 0.7523 | 0.8406 | 0.7486 |
 
-All rows use the checkpoint with the highest validation mAP (RT-DETR epoch 50,
-Faster R-CNN epoch 40, YOLO11s epoch 36) and are scored at score threshold 0.001
-(Section 4). The selection and inference settings of YOLO11s differ from the
-other two models (Section 4).
+The first three rows are the primary comparison; YOLO11s is the compact
+supplementary baseline. All rows use the checkpoint with the highest
+validation mAP (RT-DETR epoch 50, Faster R-CNN epoch 40, YOLO26x epoch 25,
+YOLO11s epoch 36) among each run's retained candidates and are scored at
+score threshold 0.001 (Section 4). Candidate schedules and inference settings
+remain model-specific. YOLO26x's exact metrics are archived in
+[test/metrics.json](scripts/YOLO26x/evidence/track_a/test/metrics.json).
 
 The checkpoints are chosen by validation mAP rather than validation loss (Section
 4, Checkpoint selection); the choice matters mainly for Faster R-CNN.
 
 Under this protocol, RT-DETR R50vd reached the highest test mAP@[.50:.95]
-(0.759), ahead of Faster R-CNN (0.728, -0.031) and YOLO11s (0.703, -0.056), and
-the highest AR@100 (0.817, versus 0.781 and 0.749). Against Faster R-CNN,
+(0.7591), ahead of YOLO26x (0.7435, about -0.016), Faster R-CNN (0.7280,
+-0.031) and compact YOLO11s (0.7033, -0.056), and the highest AR@100 (0.8169,
+versus 0.7785, 0.7808 and 0.7486, respectively). Against Faster R-CNN,
 RT-DETR's gap is small at IoU 0.50 (+0.012) and at IoU 0.75 (+0.007). By object
 size it is largest for medium (+0.033) and large (+0.022) signs and small for
 small signs (+0.005). Against YOLO11s, the gap is larger at strict IoU (+0.063 at
 IoU 0.75, against +0.052 at 0.50), which is consistent with more precisely placed
 boxes; the proposed per-class and error analysis (Section 6.3) would test that
 explanation.
+
+Within the primary comparison, YOLO26x is approximately 1.56 AP points behind
+RT-DETR and 1.56 AP points ahead of Faster R-CNN in overall mAP. Its medium-object
+AP (0.7921) lies between RT-DETR (0.8086) and Faster R-CNN (0.7752). Faster R-CNN
+retains higher AP50, AP75, AP small, AP large and AR@100 than YOLO26x, so the
+latter's overall mAP advantage does not imply superiority on every metric.
+YOLO26x's large-object AP (0.8057) is below both primary competitors and the
+compact baseline. The full-test paired interval for YOLO26x minus Faster R-CNN
+includes zero (see the next subsection); its point-estimate ranking is not a
+statistically established superiority.
+
+As a supplementary scale/cost reference, YOLO26x improves overall mAP by
+approximately 0.0402 (4.02 AP points) over compact YOLO11s, with higher AP50,
+AP75, AP small, AP medium and AR@100, but lower AP large. This difference
+combines model capacity, YOLO generation and training implementation; it
+cannot be attributed to architecture alone.
 
 Faster R-CNN is ahead of YOLO11s on every metric: mAP@[.50:.95] (+0.025),
 mAP@.50 (+0.040), mAP@.75 (+0.056), AR@100 (+0.032) and all three size groups.
@@ -785,41 +1133,61 @@ and AR@10 are available in the evaluation outputs.
 
 ### Clean-test and block-bootstrap results
 
-Test mAP@[.50:.95] with 95% block-bootstrap intervals (Section 4), on the full
-test split and on two clean subsets: the test images whose nearest provided
-training image is farther than hash distance 4 or 6.
+Test mAP@[.50:.95] on the full test split and two clean subsets: the test
+images whose nearest provided training image is farther than hash distance 4
+or 6. Historical 95% block-bootstrap intervals (Section 4) are retained. For
+YOLO26x the archived filtered results supply exact point estimates; individual
+YOLO26x intervals are not available in the checked-in evidence.
 
 | Model | Full test (639 images) | Clean, distance > 4 (407) | Clean, distance > 6 (290) |
 |---|---|---|---|
 | RT-DETR R50vd | 0.7591 [0.7284, 0.7843] | 0.7551 [0.7314, 0.7763] | 0.7579 [0.7324, 0.7820] |
 | Faster R-CNN | 0.7280 [0.6982, 0.7541] | 0.7240 [0.7021, 0.7448] | 0.7202 [0.6926, 0.7462] |
+| YOLO26x | 0.7435 (point estimate) | 0.7382 (point estimate) | 0.7267 (point estimate) |
 | YOLO11s | 0.7033 [0.6688, 0.7345] | 0.6921 [0.6647, 0.7186] | 0.6941 [0.6593, 0.7305] |
 
-Paired differences in mAP with 95% intervals (the same resamples for every model):
+Paired differences in mAP with 95% intervals where available (the same
+resamples for the historical models). New differences without an archived
+interval are descriptive point differences computed on the common cohorts.
+The YOLO26x module README reports the full-test paired difference versus
+Faster R-CNN as +0.0156, with a 95% interval of [-0.0052, +0.0347].
 
 | Difference | Full test | Clean, distance > 4 | Clean, distance > 6 |
 |---|---|---|---|
 | RT-DETR - Faster R-CNN | +0.0311 [+0.0139, +0.0464] | +0.0310 [+0.0148, +0.0488] | +0.0377 [+0.0197, +0.0549] |
+| RT-DETR - YOLO26x | +0.0156 (point estimate) | +0.0169 (point estimate) | +0.0312 (point estimate) |
+| YOLO26x - Faster R-CNN | +0.0156 [-0.0052, +0.0347] | +0.0142 (point estimate) | +0.0065 (point estimate) |
+| YOLO26x - YOLO11s | +0.0402 (point estimate) | +0.0461 (point estimate) | +0.0326 (point estimate) |
 | RT-DETR - YOLO11s | +0.0558 [+0.0278, +0.0817] | +0.0630 [+0.0383, +0.0854] | +0.0638 [+0.0300, +0.0974] |
 | Faster R-CNN - YOLO11s | +0.0246 [-0.0003, +0.0480] | +0.0320 [+0.0111, +0.0513] | +0.0261 [-0.0085, +0.0606] |
 
-- **RT-DETR's lead holds.** Its intervals against both other models exclude 0 on
-  all three subsets: +0.031 to +0.038 over Faster R-CNN and +0.056 to +0.064 over
-  YOLO11s.
+- **RT-DETR's historical paired lead holds.** Its intervals against Faster R-CNN
+  and compact YOLO11s exclude 0 on all three subsets: +0.031 to +0.038 over
+  Faster R-CNN and +0.056 to +0.064 over YOLO11s. It also leads YOLO26x in point
+  estimates on all three subsets, but the corresponding paired intervals are
+  not available here.
+- **YOLO26x against Faster R-CNN is not established.** The new module's reported
+  full-test paired interval [-0.0052, +0.0347] includes zero. The filtered
+  point estimates retain the same order, with a smaller difference on the
+  stricter subset; no significance claim is made for those two subsets.
 - **Faster R-CNN against YOLO11s is not established.** The interval includes 0 on
   the full test split (barely) and at distance 6, and excludes it only at
   distance 4. The two should be treated as close.
-- **Near-duplicate frames do not drive the scores.** Removing them changes
-  RT-DETR by -0.004 and -0.001, Faster R-CNN by -0.004 and -0.008, and YOLO11s by
-  -0.011 and -0.009, all well within the intervals. The ranking RT-DETR, Faster
-  R-CNN, YOLO11s is the same on every subset. The checkpoint choice also did not
-  change RT-DETR or YOLO11s by more than 0.005 on any subset.
+- **Near-duplicate filtering preserves the point-estimate ranking.** Removing
+  near neighbours changes RT-DETR by -0.004 and -0.001, Faster R-CNN by -0.004
+  and -0.008, and YOLO11s by -0.011 and -0.009, all within their historical
+  intervals. YOLO26x changes by -0.0053 and -0.0169. The ranking RT-DETR,
+  YOLO26x, Faster R-CNN, YOLO11s is the same on every subset. The historical
+  checkpoint choice also did not change RT-DETR or YOLO11s by more than 0.005
+  on any subset.
 - **Resampling noise is about +/-0.03 per model.** The intervals on a single
   model's mAP are about 0.05 wide, so absolute scores are uncertain by about that
   much from the finite test set alone.
 
-These checks show that the results are not an artefact of near-duplicate frames
-within this test split. The clean subsets still come from the same recordings and
+These checks show that the observed point-estimate ordering persists under
+near-duplicate filtering within this test split; they do not establish that
+leakage has no effect on the reported scores. The clean subsets still come from
+the same recordings and
 differ from the full split in image mix, so they are not evidence of performance
 on new recordings, and the intervals do not include training variance (one run per
 model).
@@ -827,15 +1195,21 @@ model).
 ### Inference speed and model size
 
 Speed and size are measured separately from accuracy, with the benchmark
-described in Section 4, on one Tesla T4 GPU (Kaggle) at batch size 1.
+described in Section 4, on one Tesla T4 GPU (Kaggle) at batch size 1. The
+historical three-model benchmark and the separate YOLO26x benchmark are
+shown together for descriptive comparison, not as a matched same-session
+measurement. The first three rows of each precision group are the primary
+models; YOLO11s is the compact supplementary reference.
 
 | Model | Precision | Params (M) | Weights (MB) | GFLOPs | Peak GPU mem (MB) | Preprocess (ms) | Inference (ms) | Postprocess (ms) | End-to-end p50 / p95 (ms) | FPS (1/p50) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | RT-DETR R50vd | FP32 | 42.8 | 172 | 137.7 | 335 | 6.16 | 65.58 | 0.90 | 72.36 / 77.02 | 13.8 |
 | Faster R-CNN | FP32 | 43.5 | 174 | 451.3 | 697 | 12.67 | 101.23† | included | 116.61 / 125.97 | 8.6 |
+| YOLO26x | FP32 | 58.93 | 222.77 | 194.24 | 409.04 | 9.85 | 88.55 | 2.46 | 101.82 / 114.14 | 9.8 |
 | YOLO11s | FP32 | 9.4 | 38 | 21.5 | 114 | 10.39 | 7.96 | 1.22 | 19.60 / 36.13 | 51.0 |
 | RT-DETR R50vd | FP16 | 42.8 | 172 | 137.7 | 315 | 5.56 | 56.41 | 0.89 | 63.37 / 70.60 | 15.8 |
 | Faster R-CNN | FP16 | 43.5 | 174 | 451.3 | 692 | 12.52 | 42.30† | included | 55.86 / 69.21 | 17.9 |
+| YOLO26x | FP16 | 58.93 | 222.77 | 194.24 | 381.86 | 9.79 | 24.07 | 2.36 | 36.72 / 50.46 | 27.2 |
 | YOLO11s | FP16 | 9.4 | 38 | 21.5 | 96 | 10.41 | 11.47 | 1.25 | 23.21 / 39.73 | 43.1 |
 
 Times are medians (p50) and 95th percentiles (p95) over all timed runs; stage
@@ -846,7 +1220,31 @@ coordinate rescaling and the device-to-host copy (about 1 to 3 ms) happen
 afterwards, and they are counted in the end-to-end latency only. FP16 is
 `torch.autocast`.
 
-Observations (this GPU, PyTorch eager mode, batch size 1):
+YOLO26x's values come from
+[benchmark.json](scripts/YOLO26x/evidence/track_a/benchmark.json). Parameters
+are the unfused 52-class model count (58.93 M); 222.77 MB is the FP32 weight
+size of its fused NMS graph (55.69 M parameters), and GFLOPs are estimated on
+that inference graph. The p50-derived FPS is reciprocal latency, not measured
+sustained video throughput. The checkpoint hash matches the reported accuracy
+checkpoint. The benchmark's two rows represent 900 timed iterations each.
+
+Observations for the primary comparison (PyTorch eager mode, T4, batch size 1):
+
+- RT-DETR has the highest test mAP (0.7591), followed by YOLO26x (0.7435) and
+  Faster R-CNN (0.7280). In the recorded FP32 benchmarks, RT-DETR has the
+  lowest p50 among the primary models (72.36 ms), followed by YOLO26x
+  (101.82 ms) and Faster R-CNN (116.61 ms).
+- YOLO26x records a lower FP16-autocast p50 (36.72 ms, about 27.2 reciprocal
+  FPS) than the historical primary timings for Faster R-CNN (55.86 ms) and
+  RT-DETR (63.37 ms). Its own FP16-autocast latency is substantially below
+  its FP32 latency. The separate sessions and checkpoint differences prevent
+  a definitive relative speed claim without a matched rebenchmark.
+- YOLO26x has the largest unfused parameter count among these models, but its
+  estimated fused-graph computation (194.24 GFLOPs) is between RT-DETR
+  (137.7) and Faster R-CNN (451.3). The capacity difference and graph-specific
+  FLOP/weight conventions remain limitations.
+
+Historical compact-baseline observations (original three-model benchmark):
 
 - YOLO11s is the fastest and smallest model: 19.6 ms (51 FPS) end to end in
   FP32 and 23.2 ms in FP16, with 9.4 M parameters and 21.5 GFLOPs, against 72.4
@@ -869,11 +1267,16 @@ Observations (this GPU, PyTorch eager mode, batch size 1):
 - The model scales differ: YOLO11s has 9.4 M parameters against 42.8 M and 43.5 M
   for RT-DETR and Faster R-CNN, so speed and accuracy differences mix architecture
   with capacity. No scale-matched YOLO11 variant was trained (Section 6.3).
+  The new YOLO26x run adds a much larger YOLO detector to the primary
+  comparison without replacing these compact-baseline measurements.
 
-The benchmark was run with the lowest-validation-loss checkpoints (RT-DETR epoch
-15, Faster R-CNN `best.pt`, YOLO11s epoch 37). Inference speed depends on the
-architecture, not the weights, apart from small differences in the number of
-detections passed to postprocessing.
+The historical benchmark was run with the lowest-validation-loss checkpoints
+(RT-DETR epoch 15, Faster R-CNN `best.pt`, YOLO11s epoch 37). Inference speed
+depends strongly on the architecture, but weights can also change detection
+counts and postprocessing cost. YOLO26x's separately measured speed uses the
+reported validation-AP checkpoint (epoch 25). The older results are kept
+unchanged; a same-session rebenchmark with all four reported accuracy
+checkpoints is still needed.
 
 These numbers describe inference cost on one GPU under PyTorch. They do not by
 themselves establish suitability for real-time or in-vehicle use, and the
@@ -900,8 +1303,9 @@ judged all of them to be the same scene, and 232 of the 491 near-duplicate
 groups contain both train and test images.
 
 The reported scores therefore describe performance on held-out frames from the
-collected scenes. Every model is trained and tested on the same split, so the
-comparison between models is made under identical conditions. Absolute scores
+collected scenes. Every model is trained and tested on the same historical split,
+so the comparison controls the data membership; training recipes, capacities
+and postprocessing still differ. Absolute scores
 are likely to be higher than performance on entirely new recordings, and the
 ranking of models on new recordings is not guaranteed to match the ranking
 here. The proposed solutions below measure how well these results carry over.
@@ -912,10 +1316,14 @@ near-duplicate in the training set (407 of the 639 at distance greater than 4, a
 in the audit's `split_v1.csv`; 290 at the stricter distance greater than 6,
 measured against all 2,552 provided training images), and block-bootstrap
 confidence intervals from blocks of consecutive frames, with the same resamples for
-all models. The ranking of RT-DETR above the other two models persists on the
-clean subsets, so the comparison is not an artefact of the frame-level leakage.
+the original three models. YOLO26x has also been re-scored on these cohorts;
+its point-estimate ranking remains between RT-DETR and Faster R-CNN on both
+clean subsets. The paired interval reported for YOLO26x minus Faster R-CNN on
+the full test split includes zero. These checks describe sensitivity to
+near-duplicate filtering, not generalization to independent recordings.
 The scripts are `scripts/analysis/clean_test_and_bootstrap.py` and
-`scripts/preprocessing/dataset_audit.ipynb`.
+`scripts/preprocessing/dataset_audit.ipynb`; the YOLO26x extension is in
+`scripts/YOLO26x/models/runtime/research.py`.
 
 **Proposed solutions, ordered by cost:**
 
@@ -943,7 +1351,7 @@ precision can be understated, while an unlabelled sign cannot be counted as a
 miss.
 
 **Proposed solution:** review a sample of high-confidence false positives from all
-three models, report how many correspond to genuine unlabelled signs, and report an
+four models, report how many correspond to genuine unlabelled signs, and report an
 annotation-adjusted precision next to the standard metrics. Qualitative
 predictions should be read alongside the provided annotations.
 
@@ -951,36 +1359,58 @@ predictions should be read alongside the provided annotations.
 
 | Limitation | Effect on the conclusions | Proposed solution |
 |---|---|---|
-| One training run per model | The bootstrap intervals (Section 5) capture test-set sampling noise but not training variance. The selection rule alone changed Faster R-CNN's score by 0.033, comparable to the 0.025 gap between Faster R-CNN and YOLO11s, which the intervals also leave unresolved | Repeat one model's training with 2-3 seeds to measure variance directly; a Faster R-CNN repeat can also include the accumulation fix and normalization layers in evaluation mode during validation |
-| Training recipes differ between the models (optimizer and schedule, batch-norm handling, resize interpolation, platform) | Part of an accuracy difference may come from the recipe, not the architecture | The differences are disclosed (Section 4). Test the most influential one with a controlled variant, for example Faster R-CNN with frozen backbone batch norm as in RT-DETR; in the longer term, train all three through one shared harness with matched settings |
-| The checkpoint rule was changed after test scores were seen (RT-DETR, Faster R-CNN), and YOLO11s is scored with one class per box | The test scores of the loss-selected checkpoints had been viewed before the validation-mAP rule was adopted, and YOLO11s's mAP@.50 may be understated | Re-score YOLO11s with multi-label NMS (inference only, for example through Ultralytics' validation mode with `conf=0.001`, saving COCO-format predictions). Treat the independent test set (Section 6.1) as the first evaluation not seen during selection |
-| Checkpoints are selected by validation mAP from candidate sets of different sizes | RT-DETR has 3 candidates, Faster R-CNN about 8 and YOLO11s 50, so a model with more candidates has more chances to catch a lucky peak. The validation set is small (255 images) and not scene-aware, so the choice can favour later, more memorized checkpoints | Score every fifth epoch for all three models (a future RT-DETR run should save every epoch) |
+| One training run per model | The bootstrap intervals (Section 5) capture test-set sampling noise but not training variance. The selection rule alone changed Faster R-CNN's score by 0.033, larger than its approximately 0.016 gap to YOLO26x; the reported paired interval for that gap includes zero. The historical 0.025 gap to compact YOLO11s also remains unresolved on the full test split | Repeat one model's training with 2-3 seeds to measure variance directly; a Faster R-CNN repeat can also include the accumulation fix and normalization layers in evaluation mode during validation |
+| Training recipes differ between the models (optimizer and schedule, batch-norm handling, resize interpolation, platform) | Part of an accuracy difference may come from the recipe, not the architecture | The differences are disclosed (Section 4). Test the most influential one with a controlled variant, for example Faster R-CNN with frozen backbone batch norm as in RT-DETR; in the longer term, train the primary models through one shared harness with matched settings and retain the compact reference |
+| The checkpoint rule was changed after test scores were seen (RT-DETR, Faster R-CNN), and both YOLO runs use one class per box | The old test scores had been viewed before the validation-mAP rule was adopted; YOLO26x fixed its rule before training, but the historical test results were already known. Single-class NMS may affect both YOLO models' recall-oriented metrics | Re-score the YOLO models with a predeclared multi-label NMS protocol (inference only, score floor `0.001` and COCO-format predictions); report it as a separate sensitivity experiment. Treat the independent test set (Section 6.1) as the first study-level evaluation not seen during selection |
+| Checkpoints are selected by validation mAP from candidate sets of different sizes | RT-DETR has 3 candidates, Faster R-CNN about 8, YOLO26x 10 and YOLO11s 50, so a model with more candidates has more chances to catch a lucky peak. The validation set is small (255 images) and not scene-aware, so the choice can favour later, more memorized checkpoints | Score every fifth epoch for all primary models in future runs (as already done for YOLO26x; a future RT-DETR run should retain the needed checkpoints) |
 | Class imbalance: some classes have very few test boxes | Aggregate mAP is dominated by common classes, and AP for rare classes is unreliable | Per-class AP with class-frequency tiers (the audit's A/B/C split by box count), a confusion matrix covering mirror-image pairs and similar-sign groups (speed limits, vehicle restrictions), and a flag on classes with fewer than 10 test boxes. For training, collect more images of rare classes and consider class-balanced sampling |
 | The validation split is class-aware but not scene-aware | Validation scores are optimistic and favour checkpoints that fit the training scenes, which makes checkpoint selection less reliable | Use the group-aware validation cut from the audit (Section 6.1, item 2) |
 | Speed is measured on one GPU under PyTorch, with FP16 through autocast and CPU-side preprocessing | Rankings may change with other precision settings, export formats or hardware, and the YOLO11s FP16 figure is conservative | Benchmark true half-precision weights (`model.half()`) and GPU-side resizing, then export to ONNX or TensorRT on the same GPU |
-| Model scales are not matched (YOLO11s has 9.4 M parameters, the other two about 43 M) | Speed and accuracy differences mix architecture with capacity | Train scale-matched variants (for example YOLO11m or YOLO11l) under the same protocol and compare at similar parameter counts; benchmark exported runtimes (ONNX, TensorRT) with true half-precision weights |
-| One dataset and three detectors | Findings may not transfer to other datasets or to newer detectors | Evaluate on other, non-leaked Vietnamese traffic-sign datasets and add newer real-time detectors (for example RT-DETRv2, D-FINE, YOLOv10) |
+| Model scales are not matched (RT-DETR 42.8 M, Faster R-CNN 43.5 M, YOLO26x 58.93 M unfused; compact YOLO11s 9.4 M) | The primary comparison reduces the original capacity disparity but speed and accuracy still mix architecture with model size and training recipe | Train more closely scale-matched variants under the same protocol and use consistent unfused/fused counting; retain YOLO11s as the compact reference and benchmark exported runtimes (ONNX, TensorRT) with true half-precision weights |
+| One dataset, three primary detectors and one compact baseline | Findings may not transfer to other datasets or to newer detectors | Evaluate on other, non-leaked Vietnamese traffic-sign datasets and add newer real-time detectors (for example RT-DETRv2, D-FINE, YOLOv10) |
+| Historical and YOLO26x speed measurements use different sessions and checkpoint rules | The YOLO26x epoch-25 timing is protocol-aligned but not a matched same-session result with the other accuracy checkpoints | Rebenchmark RT-DETR epoch 50, Faster R-CNN epoch 40, YOLO26x epoch 25 and YOLO11s epoch 36 together on one T4 with the shared sampling and timing protocol |
+| Full four-model paired bootstrap evidence is not archived with the checked-in YOLO26x results | The YOLO26x versus Faster R-CNN full-test interval is reported in the module README, but the remaining new intervals are unavailable here | Persist the complete paired analysis JSON on the same historical prediction files and fixed cohorts, and report all model-level and pairwise intervals without imputing missing values |
 | Edge-device deployment is not covered | No conclusion about embedded or in-vehicle use | Possible future work: export, quantization, embedded hardware and power measurement. Outside the scope of this project |
 
 ## 7. Conclusion
 
 This project provides a reproducible pipeline for training and evaluating
-traffic-sign detectors under one shared protocol. On the current test split,
-RT-DETR R50vd reached the highest mAP@[.50:.95] (0.759), ahead of Faster R-CNN
-(0.728) and YOLO11s (0.703). RT-DETR's advantage over Faster R-CNN is concentrated
-in medium and large signs and in recall, and its advantage over YOLO11s is
-largest at strict IoU thresholds. The results are reported together with their
-scope: evaluation is at frame level; the checkpoint rule (highest validation mAP)
-was adopted after the test scores of the loss-selected checkpoints had been seen,
-and it changed Faster R-CNN's score by +0.033; YOLO11s uses a different inference
-setup; the source annotations are incomplete for some images; and the speed
-measurements describe one GPU under PyTorch only. On that GPU, YOLO11s is the
-fastest model (19.6 ms end to end in FP32), RT-DETR the most accurate at about 3.7
-times YOLO11s's latency, and Faster R-CNN sits between them in accuracy with the
-longest FP32 latency. The clean-test and bootstrap checks show that RT-DETR's lead survives removing
-near-duplicate frames and resampling noise, whereas the order of Faster R-CNN and
-YOLO11s is not established. The proposed scene-group and independent-test
-evaluations would show how well the findings carry over to unseen recordings.
+traffic-sign detectors under one shared protocol. The primary comparison now
+includes RT-DETR R50vd, Faster R-CNN ResNet-50 FPN v2 and YOLO26x; YOLO11s is
+retained as a compact supplementary baseline. On the current historical test
+split, RT-DETR reached the highest mAP@[.50:.95] (0.7591), followed by YOLO26x
+(0.7435), Faster R-CNN (0.7280) and YOLO11s (0.7033). RT-DETR's advantage over
+Faster R-CNN is concentrated in medium and large signs and in recall. YOLO26x
+has higher overall and medium-object AP than Faster R-CNN, but lower AP50,
+AP75, AP small, AP large and AR@100. The reported paired full-test interval for
+YOLO26x minus Faster R-CNN includes zero, so their ordering by point estimate
+is not established as a statistically significant difference.
+
+The compact YOLO11s model provides an efficiency reference: the new YOLO26x
+achieves about 4.02 additional AP points at substantially greater model capacity
+and inference cost. Across the recorded timings, RT-DETR has the lowest FP32
+p50 among the primary models (72.36 ms), and YOLO26x records the lowest FP16
+p50 among them (36.72 ms, measured separately). Compact YOLO11s has the lowest
+historical p50 (19.60 ms FP32, 23.21 ms FP16). The old speed measurements use
+loss-selected checkpoints; YOLO26x uses the reported validation-AP checkpoint.
+A matched same-session benchmark of the four final accuracy checkpoints remains
+open, so the timing comparisons are descriptive.
+
+The results are reported together with their scope: evaluation is at frame
+level; the historical checkpoint rule (highest validation mAP) was adopted
+after test scores of the loss-selected checkpoints had been seen, and it
+changed Faster R-CNN's score by +0.033; the YOLO26x selection rule was frozen
+before its run, but the historical test data and earlier results were known.
+Candidate counts, model capacities, training recipes and inference settings
+differ; the source annotations are incomplete for some images; and the speed
+measurements describe one GPU under PyTorch only. The clean-test checks show
+that RT-DETR, YOLO26x, Faster R-CNN and YOLO11s retain the same point-estimate
+order after filtering near-duplicate frames. The original bootstrap intervals
+support RT-DETR's lead over Faster R-CNN and YOLO11s, while its paired interval
+against YOLO26x is not available here. The order of Faster R-CNN and YOLO11s is
+not established on the full test split. The proposed scene-group and
+independent-test evaluations would show how well the findings carry over to
+unseen recordings.
 
 ## 8. References
 
@@ -992,6 +1422,10 @@ evaluations would show how well the findings carry over to unseen recordings.
   with Region Proposal Networks", NeurIPS 2015; torchvision
   `fasterrcnn_resnet50_fpn_v2`.
 - YOLO11: Ultralytics (Jocher and Qiu), 2024.
+- YOLO26: Ultralytics, [YOLO26 model documentation](https://docs.ultralytics.com/models/yolo26/);
+  the project's exact implementation and recorded package versions are in
+  [scripts/YOLO26x/README.md](scripts/YOLO26x/README.md) and
+  [the frozen Track A specification](scripts/YOLO26x/evidence/track_a/spec.json).
 - COCO evaluation: Lin et al., "Microsoft COCO: Common Objects in Context",
   ECCV 2014, and `pycocotools`.
 
