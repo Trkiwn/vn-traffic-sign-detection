@@ -1,0 +1,18 @@
+{
+  "epoch": 25,
+  "map": 0.7236776358225013,
+  "checkpoint_sha256": "ee239960f95108df596f935d434679b32588b5886160e05a2911780e7f48d3eb",
+  "validation_results_sha256": "dd9bb96baf9b3ee0b78a120b6dcaf4ca819c2c9f9467a19d1c295c7bd92c0a47",
+  "spec_sha256": "64fd0dad36e56615422668ba949498e3209987a9065d4554baedd6d8a99ada72",
+  "inference": {
+    "branch": "one_to_many",
+    "confidence": 0.001,
+    "nms_iou": 0.7,
+    "max_det": 100,
+    "multi_label": false,
+    "class_agnostic": false,
+    "resize": "RGB Pillow bicubic stretch 640x640",
+    "fusion": "fuse a disposable inference instance"
+  },
+  "dataset_fingerprint": "982be2668cb4b74f4dcefa80dbafb0388294574499cad30c92b439604594dbdc"
+}

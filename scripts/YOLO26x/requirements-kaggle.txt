@@ -1,0 +1,6 @@
+ultralytics==8.4.189
+pycocotools==2.0.11
+Pillow==13.0.0
+ultralytics-thop==2.2.5
+polars==2.2.0
+cloudpickle==3.1.2

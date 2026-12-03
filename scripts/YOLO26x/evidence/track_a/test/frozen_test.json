@@ -1,0 +1,15 @@
+{
+  "selection_sha256": "062e33f47262a6f42ac67f21962e8a99e22fca3e6fb51017591ebb76e2982866",
+  "checkpoint_sha256": "ee239960f95108df596f935d434679b32588b5886160e05a2911780e7f48d3eb",
+  "dataset_fingerprint": "982be2668cb4b74f4dcefa80dbafb0388294574499cad30c92b439604594dbdc",
+  "inference": {
+    "branch": "one_to_many",
+    "confidence": 0.001,
+    "nms_iou": 0.7,
+    "max_det": 100,
+    "multi_label": false,
+    "class_agnostic": false,
+    "resize": "RGB Pillow bicubic stretch 640x640",
+    "fusion": "fuse a disposable inference instance"
+  }
+}
