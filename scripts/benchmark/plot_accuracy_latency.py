@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plot test mAP@[.50:.95] against end-to-end inference latency for the three models.
+"""Plot test mAP@[.50:.95] against end-to-end inference latency for the benchmarked models.
 
 Reads the output of benchmark_inference.py and the saved COCO test metrics.
 
@@ -17,11 +17,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RTDETR_DIR = ROOT / "outputs" / "rtdetr_r50vd_comparison_50ep"
 METRIC_CANDIDATES = {
-    "rtdetr": [RTDETR_DIR / "checkpoint-14400" / "evaluation" / "test_metrics.json",
+    "rtdetr": [RTDETR_DIR / "checkpoint-14400" / "test_metrics.json",
+               RTDETR_DIR / "checkpoint-14400" / "evaluation" / "test_metrics.json",
                RTDETR_DIR / "checkpoint-4320" / "evaluation" / "test_metrics.json",
                RTDETR_DIR / "evaluation" / "test_metrics.json"],
-    "faster_rcnn": [ROOT / "outputs" / "faster_rcnn_comparison_50ep" / "test_metrics.json"],
+    "faster_rcnn": [ROOT / "outputs" / "faster_rcnn_comparison_50ep" / "test_metrics_ep40.json",  # reported (epoch 40)
+                    ROOT / "outputs" / "faster_rcnn_comparison_50ep" / "test_metrics.json"],
     "yolo11s": [ROOT / "outputs" / "yolo11s" / "max_val_ap_pilot" / "test_metrics.json"],
+    "yolo26x": [ROOT / "outputs" / "yolo26x" / "test" / "metrics.json"],
 }
 
 
@@ -36,6 +39,13 @@ def resolve_metrics(candidates, label):
         "Pass the file explicitly with the matching --*-metrics option.")
 
 
+def read_map(metrics):
+    """mAP@[.50:.95] from a metrics file: top-level `map`, or nested under `metrics` (YOLO26x pipeline)."""
+    if "map" in metrics:
+        return float(metrics["map"])
+    return float(metrics["metrics"]["map"])
+
+
 def load_points(benchmark_path, precision, metric_candidates):
     benchmark = json.loads(Path(benchmark_path).read_text(encoding="utf-8"))
     points = []
@@ -44,7 +54,7 @@ def load_points(benchmark_path, precision, metric_candidates):
             continue
         metrics_path = resolve_metrics(metric_candidates[row["key"]], row["model"])
         metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-        points.append({"label": row["model"], "map": float(metrics["map"]),
+        points.append({"label": row["model"], "map": read_map(metrics),
                        "p50": row["e2e_ms"]["p50"], "p95": row["e2e_ms"]["p95"],
                        "metrics_file": str(metrics_path)})
     if not points:
@@ -59,6 +69,7 @@ def main():
     parser.add_argument("--rtdetr-metrics", type=Path, help="RT-DETR test_metrics.json (overrides the search).")
     parser.add_argument("--rcnn-metrics", type=Path, help="Faster R-CNN test_metrics.json.")
     parser.add_argument("--yolo-metrics", type=Path, help="YOLO11s test_metrics.json.")
+    parser.add_argument("--yolo26x-metrics", type=Path, help="YOLO26x test metrics.json.")
     parser.add_argument("--output", type=Path, default=ROOT / "outputs" / "plot" / "accuracy_vs_latency.png")
     args = parser.parse_args()
     if not args.benchmark.is_file():
@@ -66,7 +77,7 @@ def main():
 
     candidates = dict(METRIC_CANDIDATES)
     for key, override in (("rtdetr", args.rtdetr_metrics), ("faster_rcnn", args.rcnn_metrics),
-                          ("yolo11s", args.yolo_metrics)):
+                          ("yolo11s", args.yolo_metrics), ("yolo26x", args.yolo26x_metrics)):
         if override is not None:
             candidates[key] = [override]
     points, benchmark = load_points(args.benchmark, args.precision, candidates)

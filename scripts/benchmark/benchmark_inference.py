@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Benchmark inference speed and model size for RT-DETR, Faster R-CNN and YOLO11s.
+"""Benchmark inference speed and model size for RT-DETR, Faster R-CNN, YOLO11s and YOLO26x.
 
-All three models run through the same harness in one session on one GPU:
+All models run through the same harness in one session on one GPU:
 batch size 1, the same 640 x 640 stretched input, real test images, a warm-up,
 CUDA synchronization around every timed stage, and the evaluation score
 threshold (0.001). Latency is reported end to end (decoded image in memory ->
@@ -15,6 +15,7 @@ Usage (repository root):
         --rtdetr-checkpoint outputs/rtdetr_r50vd_comparison_50ep/checkpoint-4320 \
         --rcnn-checkpoint outputs/faster_rcnn_comparison_50ep/best.pt \
         --yolo-checkpoint outputs/yolo11s/epoch36.pt \
+        --yolo26x-checkpoint outputs/yolo26x/candidates/epoch-25.pt \
         --device cuda:0 --precision both
 
 Quick smoke test before the full run:
@@ -38,8 +39,9 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-MODEL_KEYS = ("rtdetr", "faster_rcnn", "yolo11s")
-DISPLAY = {"rtdetr": "RT-DETR R50vd", "faster_rcnn": "Faster R-CNN", "yolo11s": "YOLO11s"}
+MODEL_KEYS = ("rtdetr", "faster_rcnn", "yolo11s", "yolo26x")
+DISPLAY = {"rtdetr": "RT-DETR R50vd", "faster_rcnn": "Faster R-CNN", "yolo11s": "YOLO11s",
+           "yolo26x": "YOLO26x"}
 IMAGE_SIZE = 640
 
 
@@ -301,8 +303,16 @@ class FasterRCNNAdapter(TorchAdapter):
         return self.torch.zeros(3, IMAGE_SIZE, IMAGE_SIZE, device=self.device)
 
 
-class Yolo11sAdapter(TorchAdapter):
-    def __init__(self, runtime, fp16, checkpoint, score_threshold, iou, max_det, multi_label):
+class YoloAdapter(TorchAdapter):
+    """Ultralytics detector evaluated like the reported runs: one-to-many head, NMS, one class per box.
+
+    YOLO26 trains a second (one-to-one, NMS-free) head next to the usual one. The
+    reported YOLO26x evaluation uses the usual one-to-many head with NMS, so the
+    adapter selects it and drops the unused branch before the parameters are
+    counted. For YOLO11 there is no second head and nothing changes.
+    """
+
+    def __init__(self, runtime, fp16, checkpoint, score_threshold, iou, max_det, multi_label, name="YOLO11s"):
         super().__init__(runtime, fp16)
         from ultralytics import YOLO
         try:
@@ -312,9 +322,13 @@ class Yolo11sAdapter(TorchAdapter):
         self.nms = non_max_suppression
         yolo = YOLO(str(checkpoint), task="detect")
         if len(yolo.names) != 52:
-            raise ValueError("Expected a fine-tuned 52-class YOLO11s checkpoint")
+            raise ValueError(f"Expected a fine-tuned 52-class {name} checkpoint")
         net = yolo.model.float().to(self.device).eval()
-        self.params, self.weights_bytes = module_size(net)  # as trained, before fusing
+        head = net.model[-1]
+        if getattr(head, "one2one_cv2", None) is not None:  # dual-head model (YOLO26)
+            head.end2end = False  # use the one-to-many head
+            head.fuse()  # remove the unused one-to-one branch
+        self.params, self.weights_bytes = module_size(net)  # as trained, before fusing Conv+BatchNorm
         net.fuse(verbose=False)  # Ultralytics fuses Conv+BatchNorm for inference
         self.net = net
         self.threshold, self.iou, self.max_det, self.multi_label = score_threshold, iou, max_det, multi_label
@@ -349,8 +363,11 @@ def build_adapter(key, runtime, fp16, args):
         return RTDetrAdapter(runtime, fp16, args.rtdetr_checkpoint, args.score_threshold)
     if key == "faster_rcnn":
         return FasterRCNNAdapter(runtime, fp16, args.rcnn_checkpoint, args.score_threshold)
-    return Yolo11sAdapter(runtime, fp16, args.yolo_checkpoint, args.score_threshold,
-                          args.yolo_iou, args.yolo_max_det, args.yolo_multi_label)
+    if key == "yolo26x":
+        return YoloAdapter(runtime, fp16, args.yolo26x_checkpoint, args.score_threshold,
+                           args.yolo_iou, args.yolo_max_det, args.yolo_multi_label, name="YOLO26x")
+    return YoloAdapter(runtime, fp16, args.yolo_checkpoint, args.score_threshold,
+                       args.yolo_iou, args.yolo_max_det, args.yolo_multi_label)
 
 
 ADAPTER_FACTORY = build_adapter  # replaced in unit tests
@@ -410,6 +427,8 @@ def parse_args(argv=None):
                    default=ROOT / "outputs" / "faster_rcnn_comparison_50ep" / "best.pt")
     p.add_argument("--yolo-checkpoint", type=Path, default=ROOT / "outputs" / "yolo11s" / "epoch36.pt",
                    help="Selected YOLO11s weights (default: outputs/yolo11s/epoch36.pt).")
+    p.add_argument("--yolo26x-checkpoint", type=Path, default=ROOT / "outputs" / "yolo26x" / "candidates" / "epoch-25.pt",
+                   help="Selected YOLO26x weights (default: outputs/yolo26x/candidates/epoch-25.pt).")
     p.add_argument("--images-dir", type=Path, default=ROOT / "dataset" / "model_ready" / "images" / "test")
     p.add_argument("--num-images", type=int, default=100)
     p.add_argument("--seed", type=int, default=42)
@@ -424,7 +443,7 @@ def parse_args(argv=None):
     p.add_argument("--yolo-iou", type=float, default=0.7)
     p.add_argument("--yolo-max-det", type=int, default=100)
     p.add_argument("--yolo-multi-label", action="store_true",
-                   help="Use multi-label NMS for YOLO11s (the reported evaluation did not).")
+                   help="Use multi-label NMS for the YOLO models (the reported evaluation did not).")
     p.add_argument("--output-dir", type=Path, default=ROOT / "outputs" / "benchmark")
     p.add_argument("--allow-cpu", action="store_true", help="Allow a CPU run (smoke tests only).")
     args = p.parse_args(argv)
@@ -432,6 +451,8 @@ def parse_args(argv=None):
         p.error("--runs, --repeats and --num-images must be >= 1 and --warmup >= 0")
     if "yolo11s" in args.models and not args.yolo_checkpoint.is_file():
         p.error(f"YOLO11s weights not found: {args.yolo_checkpoint} (pass --yolo-checkpoint, or use --models to skip yolo11s)")
+    if "yolo26x" in args.models and not args.yolo26x_checkpoint.is_file():
+        p.error(f"YOLO26x weights not found: {args.yolo26x_checkpoint} (pass --yolo26x-checkpoint, or use --models to skip yolo26x)")
     return args
 
 

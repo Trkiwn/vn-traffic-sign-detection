@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Clean-test re-scoring and block-bootstrap confidence intervals (no retraining).
 
-Works directly on the saved COCO prediction files of the three models:
+Works directly on the saved COCO prediction files of the reported models:
 
 1. Re-scores each model on the test images that have no near-duplicate in the
    training set (the "clean" test subsets from the dataset audit).
@@ -16,7 +16,7 @@ then re-accumulates AP/AR from those cached results with numpy. At start-up the
 fast computation is checked against pycocotools on the full test set.
 
 Usage (repository root):
-    python scripts/analysis/clean_test_and_bootstrap.py --pairs path/to/near_duplicate_pairs.csv
+    python scripts/analysis/clean_test_and_bootstrap.py --pairs scripts/analysis/near_duplicate_pairs.csv
     python scripts/analysis/clean_test_and_bootstrap.py --clean-csv path/to/split_v1.csv
     python scripts/analysis/clean_test_and_bootstrap.py            # full-test bootstrap only
 
@@ -41,14 +41,17 @@ ROOT = Path(__file__).resolve().parents[2]
 RTDETR = ROOT / "outputs" / "rtdetr_r50vd_comparison_50ep"
 RCNN = ROOT / "outputs" / "faster_rcnn_comparison_50ep"
 YOLO = ROOT / "outputs" / "yolo11s"
+YOLO26X = ROOT / "outputs" / "yolo26x"
 REPORTED = {
-    "RT-DETR R50vd": RTDETR / "checkpoint-14400" / "evaluation" / "test_predictions.json",
+    "RT-DETR R50vd": RTDETR / "checkpoint-14400" / "test_predictions.json",
     "Faster R-CNN": RCNN / "test_predictions_ep40.json",
     "YOLO11s": YOLO / "max_val_ap_pilot" / "test_predictions.json",
+    # Locked epoch-25 checkpoint (selected on validation only); no loss-rule counterpart exists.
+    "YOLO26x": YOLO26X / "test" / "predictions.json",
 }
 EARLIER_RULE = {
-    "RT-DETR R50vd (loss rule)": RTDETR / "checkpoint-4320" / "evaluation" / "test_predictions.json",
-    "Faster R-CNN (loss rule)": RCNN / "test_predictions_best_ep22.json",
+    "RT-DETR R50vd (loss rule)": RTDETR / "checkpoint-4320" / "test_predictions.json",
+    "Faster R-CNN (loss rule)": RCNN / "test_predictions.json",  # best.pt = epoch 22
     "YOLO11s (loss rule)": YOLO / "min_val_loss" / "test_predictions.json",
 }
 METRICS = ("map", "map_50", "map_75", "mar_100")
@@ -278,6 +281,7 @@ def main(argv=None):
             raise FileNotFoundError(f"Predictions for {name} not found: {path}")
         print(f"Preparing {name} ...")
         models[name] = prepare_model(gt, path, check=True)
+        print(f"  full-test mAP@[.50:.95]: {models[name].metrics(np.ones(models[name].n_images, dtype=np.int64))['map']:.4f}")
     print("Fast computation matches pycocotools on the full test set.")
 
     subsets = {"Full test": order}
