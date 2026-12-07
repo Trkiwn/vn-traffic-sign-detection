@@ -1,6 +1,6 @@
 # Vietnamese Traffic Sign Detection
 
-Final project by Group 5 for the Introduction to Computer Science course
+Final project by Group 4 for the Introduction to Computer Science course
 (61CSE104, G1) at Vietnamese-German University (VGU).
 
 ## At a glance
