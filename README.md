@@ -210,6 +210,17 @@ YOLO11s predictions are generated in the Colab notebook, mapped back to
 original image coordinates, and scored with the same `COCOeval` settings;
 `replay_coco.py` re-scores the archived predictions.
 
+For YOLO26x, the evaluator uses the same historical Track A annotations and
+image IDs, resizes with Pillow bicubic stretch to 640 x 640, maps detections
+back to original-image coordinates, and converts labels 0-51 to COCO IDs
+1-52. The frozen protocol uses the one-to-many NMS branch, score floor 0.001,
+class-aware NMS at IoU 0.7, one class per candidate box and a global cap of 100
+detections per image. `evaluate_yolo26x.py` checks the archived predictions and
+replays the same `pycocotools.COCOeval` bbox statistics. COCOeval's category-aware
+`maxDets` settings (1, 10, 100) and the models' global prediction caps are
+separate controls; identical COCOeval settings do not remove all differences
+in postprocessing.
+
 For Faster R-CNN, the exporter maps boxes from the 640 x 640 network input
 back to original image coordinates and uses labels 1-52 directly as COCO
 category IDs; torchvision clips boxes to the image. The exporter sets the
@@ -233,6 +244,7 @@ Reported metrics are:
 
 ### Checkpoint selection
 
+All four models train for the same 50 epochs, and the reported checkpoint is
 All four models train for the same 50 epochs, and the reported checkpoint is
 chosen afterwards, using validation data only. The rule is the highest validation
 mAP@[.50:.95] among the checkpoints saved during training. The candidates are
@@ -292,7 +304,8 @@ search is reported.
 - **Class indices.** RT-DETR uses labels 0-51 (COCO category ID minus one,
   no background class). Faster R-CNN uses labels 1-52 with 0 reserved for
   background (53 outputs). Evaluators convert both back to COCO category IDs
-  1-52.
+  1-52. YOLO26x and YOLO11s also use zero-based class indices and export the
+  COCO category ID as the class index plus one.
 - **GPU count and effective batch size.** The effective batch size is
   per-device batch x accumulation x number of GPUs: 8 on two GPUs and 4 on
   one, with the same learning rate. The reported RT-DETR checkpoint step is
@@ -536,7 +549,136 @@ python "scripts/Faster R-CNN/visualisation/visualise_rcnn.py" \
 If `--output` is omitted, the image is saved under
 `outputs/predictions/faster_rcnn/`.
 
+### YOLO26x
+
+#### Training and checkpoint selection
+
+The original 50-epoch Kaggle run is documented by the
+[training notebook](https://www.kaggle.com/code/khangtranvangia/yolo26x/edit)
+(access requires the run owner's permissions), the
+[YOLO26x module README](scripts/YOLO26x/README.md), and the
+[full evidence and checkpoint archive](https://drive.google.com/drive/folders/1zJzBO-BzzXuIc5rnF8Hb1wpaDILniVyo).
+The repository exposes the training runner at
+`scripts/YOLO26x/models/train_yolo26x.py` and keeps its frozen runtime under
+`scripts/YOLO26x/models/runtime/`. The checked-in
+[YOLO26x_Track_A.ipynb](scripts/YOLO26x/models/YOLO26x_Track_A.ipynb)
+replays archived validation and test detections on CPU; it is not the original
+full training notebook.
+
+For a new research run, use the pinned original data checkout rather than
+altering the historical run. From the newer code checkout, with the original
+prepared dataset available at the input checkout, the starting commands are:
+
+```bash
+git worktree add --detach ../vnts-track-a-input ef8f563e581c450ea55fe9c8ebfc3964d2a651bb
+python -m pip install -r scripts/YOLO26x/requirements-kaggle.txt
+RUNNER=scripts/YOLO26x/models/train_yolo26x.py
+INPUT=../vnts-track-a-input
+WORK=/kaggle/working/vgu_yolo26
+python "$RUNNER" PREFLIGHT --track A --repo "$INPUT" --work "$WORK"
+```
+
+The runner needs the prepared images and annotations in the input checkout.
+Use `SMOKE_TEST` and `SMOKE_RESTORE` to verify GPU training and recovery before
+starting a new full run. The module README documents `TRAIN`, `RESUME`,
+`SELECT_CHECKPOINT`, `EVALUATE_TEST`, `BENCHMARK`, `VISUALIZE` and `EXPORT`,
+including run IDs, available compute budget and persisted snapshots. Do not
+retrain the historical model merely to replay the published result, or use a
+candidate inference checkpoint to resume optimizer state.
+
+The predeclared validation candidates, scored by COCOeval rather than the
+native Ultralytics validation metric, are:
+
+| Epoch | Validation mAP@[.50:.95] |
+|---:|---:|
+| 5 | 0.588580 |
+| 10 | 0.675787 |
+| 15 | 0.683659 |
+| 20 | 0.713635 |
+| **25** | **0.723678** |
+| 30 | 0.719771 |
+| 35 | 0.714713 |
+| 40 | 0.716902 |
+| 45 | 0.715447 |
+| 50 | 0.714262 |
+
+Source: [validation/checkpoints.json](scripts/YOLO26x/evidence/track_a/validation/checkpoints.json).
+The selected weights are `candidates/epoch-25.pt`, available in the
+[run archive](https://drive.google.com/file/d/18DLj5IdVA3A9wuFdJltfdupO7IUeHJDr/view).
+The selected checkpoint SHA-256 is
+`ee239960f95108df596f935d434679b32588b5886160e05a2911780e7f48d3eb`.
+The run was completed to epoch 50; epoch 25 is the validation-selected
+candidate, not an early-stopping epoch. The published result uses a single
+training run with seed 42.
+
+#### Evaluation
+
+The evaluator can re-score the archived predictions without a GPU, weights or
+image files, provided that the original prepared COCO annotations are present:
+
+```bash
+python -m pip install pycocotools==2.0.11
+python scripts/YOLO26x/evaluate/evaluate_yolo26x.py --split validation
+python scripts/YOLO26x/evaluate/evaluate_yolo26x.py --split test
+```
+
+The two commands verify the recorded annotation and prediction fingerprints
+and all 12 COCO summary statistics. Expected mAP@[.50:.95] is `0.7236776358`
+on validation (255 images, 1,051 ground-truth boxes, 1,442 predictions) and
+`0.7435453641` on test (639 images, 1,645 ground-truth boxes, 2,317 predictions).
+The evidence for the final test includes
+[test/metrics.json](scripts/YOLO26x/evidence/track_a/test/metrics.json),
+[test/predictions.json](scripts/YOLO26x/evidence/track_a/test/predictions.json),
+[test/frozen_test.json](scripts/YOLO26x/evidence/track_a/test/frozen_test.json)
+and [test/complete.json](scripts/YOLO26x/evidence/track_a/test/complete.json).
+
+To generate fresh predictions from the selected checkpoint in the pinned
+GPU environment, use a new output directory:
+
+```bash
+python scripts/YOLO26x/evaluate/evaluate_yolo26x.py \
+  --split test \
+  --checkpoint /path/to/epoch-25.pt \
+  --device cuda:0 \
+  --output-dir outputs/yolo26x-replay/test-01
+```
+
+The inference loader checks the selected checkpoint hash, and fresh split
+inference verifies the image bytes and software versions. The CPU replay
+recomputes the metrics from stored detections; it is not a fresh GPU inference
+or training run.
+
+#### Loss plot and single-image visualization
+
+```bash
+python scripts/YOLO26x/visualisation/plot_checkpoint_selection.py \
+  --output-dir outputs/yolo26x-replay/figures-01
+
+python scripts/YOLO26x/models/predict_yolo26x.py \
+  --image path/to/image.jpg \
+  --checkpoint /path/to/epoch-25.pt \
+  --threshold 0.5
+
+python scripts/YOLO26x/visualisation/visualise_yolo26x.py \
+  --image path/to/image.jpg \
+  --checkpoint /path/to/epoch-25.pt \
+  --threshold 0.5 \
+  --output outputs/predictions/yolo26x/image_detected.png
+```
+
+The plot uses actual training/validation loss records, native validation
+metrics and the ten offline COCO candidate measurements, marking both the
+lowest native validation-loss epoch (20) and reported checkpoint (25). The
+archived figures are available in the run archive's `figures/` directory,
+including checkpoint selection, per-class AP, precision-recall, confusion
+matrix, object-size AP and qualitative detections. The demo uses a display
+threshold of 0.5 without changing the evaluation score floor of 0.001. Its
+JSON uses original-pixel `xyxy`, zero-based labels and COCO category IDs.
+
 ### YOLO11s
+
+The original YOLO11s experiment is retained as the compact supplementary
+baseline. Its commands, artifacts and both checkpoint rules are unchanged.
 
 #### Training and checkpoint selection
 
@@ -797,6 +939,16 @@ are therefore chosen by validation mAP (Section 4). The loss curves remain usefu
 for monitoring training: they show that RT-DETR's final checkpoint is more
 overfit in loss terms.
 
+For YOLO26x, `scripts/YOLO26x/visualisation/plot_checkpoint_selection.py`
+reads the archived 50-epoch history and ten candidate COCO AP values (see its
+model section). The lowest native validation loss is `1.50920` at epoch 20,
+whereas the highest offline validation COCO mAP is `0.723678` at epoch 25.
+By epoch 50, the recorded training loss is `0.21800` and validation loss is
+`1.58086`. Native loss and native mAP are diagnostics; the reported checkpoint
+is determined by the independently computed common COCO metric. The complete
+candidate score list and training/validation histories are retained, unlike
+the original loss-only plot of compact YOLO11s.
+
 ### Project structure and dependencies
 
 ```text
@@ -809,6 +961,15 @@ scripts/
     models/                       # Faster R-CNN training and prediction
     evaluate/                     # Faster R-CNN COCO evaluation
     visualisation/                # Faster R-CNN image visualization
+  YOLO26x/
+    README.md                     # Training, replay and reproduction instructions
+    models/                       # Kaggle runner, loader, predictor, replay notebook
+      runtime/                    # Frozen training/evaluation/benchmark/analysis code
+    evaluate/                     # COCO validation and test replay or fresh inference
+    visualisation/                # Checkpoint-selection plot and image visualization
+    evidence/track_a/             # Frozen specs, epoch history, selected metrics and benchmark
+    tests/                        # Layout, history, selection and COCO replay checks
+    requirements-kaggle.txt       # Run-specific environment dependencies
   YOLO11s/
     models/                       # Colab notebook: training, selection and test evaluation
     evaluate/                     # Replay and verify archived COCO evaluation
@@ -852,6 +1013,10 @@ requirements.txt
 The `outputs/` folder is not tracked by git because it holds checkpoints, predictions and
 other large files. To see the outputs, use the Kaggle dataset [trkiwn-working-repo](https://www.kaggle.com/datasets/kiennt25/trkiwn-working-repo/),
 which serves as the online working repository alongside GitHub.
+YOLO26x's smaller reproducibility artifacts are tracked under
+`scripts/YOLO26x/evidence/track_a/`; its larger weights, recovery snapshots and
+figures are stored in the separate
+[YOLO26x run archive](https://drive.google.com/drive/folders/1zJzBO-BzzXuIc5rnF8Hb1wpaDILniVyo).
 
 See [requirements.txt](./requirements.txt) for project dependencies. PyTorch
 and torchvision wheels remain platform- and CUDA-specific. The YOLO26x run has its
@@ -894,6 +1059,7 @@ checkpoint selection only and is not part of the reported comparison.
 | RT-DETR R50vd | 0.7591 | 0.9758 | 0.9065 | 0.7015 | 0.8086 | 0.8844 | 0.8169 |
 | YOLO26x | 0.7435 | 0.9552 | 0.8969 | 0.6921 | 0.7921 | 0.8057 | 0.7785 |
 | Faster R-CNN | 0.7280 | 0.9637 | 0.8994 | 0.6968 | 0.7752 | 0.8623 | 0.7808 |
+| YOLO26x | 0.7435 | 0.9552 | 0.8969 | 0.6921 | 0.7921 | 0.8057 | 0.7785 |
 | YOLO11s | 0.7033 | 0.9242 | 0.8437 | 0.6875 | 0.7523 | 0.8406 | 0.7486 |
 
 All rows use the checkpoint with the highest validation mAP (RT-DETR epoch 50,
@@ -934,15 +1100,18 @@ and AR@10 are available in the evaluation outputs.
 
 ### Clean-test and block-bootstrap results
 
-Test mAP@[.50:.95] with 95% block-bootstrap intervals (Section 4), on the full
-test split and on two clean subsets: the test images whose nearest provided
-training image is farther than hash distance 4 or 6.
+Test mAP@[.50:.95] on the full test split and two clean subsets: the test
+images whose nearest provided training image is farther than hash distance 4
+or 6. Historical 95% block-bootstrap intervals (Section 4) are retained. For
+YOLO26x the archived filtered results supply exact point estimates; individual
+YOLO26x intervals are not available in the checked-in evidence.
 
 | Model | Full test (639 images) | Clean, distance > 4 (407) | Clean, distance > 6 (290) |
 |---|---|---|---|
 | RT-DETR R50vd | 0.7591 [0.7284, 0.7843] | 0.7551 [0.7314, 0.7763] | 0.7579 [0.7324, 0.7820] |
 | YOLO26x | 0.7435 [0.7076, 0.7748] | 0.7382 [0.7113, 0.7683] | 0.7267 [0.6933, 0.7639] |
 | Faster R-CNN | 0.7280 [0.6982, 0.7541] | 0.7240 [0.7021, 0.7448] | 0.7202 [0.6926, 0.7462] |
+| YOLO26x | 0.7435 (point estimate) | 0.7382 (point estimate) | 0.7267 (point estimate) |
 | YOLO11s | 0.7033 [0.6688, 0.7345] | 0.6921 [0.6647, 0.7186] | 0.6941 [0.6593, 0.7305] |
 
 Paired differences in mAP with 95% intervals (the same resamples for every model;
@@ -952,6 +1121,9 @@ an interval that includes 0 is marked with a dagger):
 |---|---|---|---|
 | RT-DETR - YOLO26x | +0.0156 [+0.0012, +0.0290] | +0.0168 [-0.0028, +0.0382] † | +0.0313 [+0.0125, +0.0455] |
 | RT-DETR - Faster R-CNN | +0.0311 [+0.0139, +0.0464] | +0.0310 [+0.0148, +0.0488] | +0.0377 [+0.0197, +0.0549] |
+| RT-DETR - YOLO26x | +0.0156 (point estimate) | +0.0169 (point estimate) | +0.0312 (point estimate) |
+| YOLO26x - Faster R-CNN | +0.0156 [-0.0052, +0.0347] | +0.0142 (point estimate) | +0.0065 (point estimate) |
+| YOLO26x - YOLO11s | +0.0402 (point estimate) | +0.0461 (point estimate) | +0.0326 (point estimate) |
 | RT-DETR - YOLO11s | +0.0558 [+0.0278, +0.0817] | +0.0630 [+0.0383, +0.0854] | +0.0638 [+0.0300, +0.0974] |
 | YOLO26x - Faster R-CNN | +0.0156 [-0.0052, +0.0347] † | +0.0142 [-0.0065, +0.0354] † | +0.0065 [-0.0128, +0.0254] † |
 | YOLO26x - YOLO11s | +0.0402 [+0.0111, +0.0669] | +0.0462 [+0.0153, +0.0754] | +0.0326 [-0.0072, +0.0730] † |
@@ -1071,8 +1243,9 @@ judged all of them to be the same scene, and 232 of the 491 near-duplicate
 groups contain both train and test images.
 
 The reported scores therefore describe performance on held-out frames from the
-collected scenes. Every model is trained and tested on the same split, so the
-comparison between models is made under identical conditions. Absolute scores
+collected scenes. Every model is trained and tested on the same historical split,
+so the comparison controls the data membership; training recipes, capacities
+and postprocessing still differ. Absolute scores
 are likely to be higher than performance on entirely new recordings, and the
 ranking of models on new recordings is not guaranteed to match the ranking
 here. The proposed solutions below measure how well these results carry over.
@@ -1088,7 +1261,8 @@ RT-DETR's leads over Faster R-CNN and YOLO11s remain supported (its lead over
 YOLO26x is supported on two of three sets), so the comparison is not an artefact
 of the frame-level leakage.
 The scripts are `scripts/analysis/clean_test_and_bootstrap.py` and
-`scripts/preprocessing/dataset_audit.ipynb`.
+`scripts/preprocessing/dataset_audit.ipynb`; the YOLO26x extension is in
+`scripts/YOLO26x/models/runtime/research.py`.
 
 **Proposed solutions, ordered by cost:**
 
