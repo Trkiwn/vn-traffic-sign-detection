@@ -1,0 +1,21 @@
+{
+  "packages": {
+    "ultralytics": "8.4.189",
+    "pycocotools": "2.0.11",
+    "Pillow": "13.0.0",
+    "numpy": "2.1.3",
+    "torch": "2.11.0+cu130",
+    "torchvision": "0.26.0+cu130",
+    "matplotlib": "3.10.0"
+  },
+  "revision": "953b4939c2e0333b5c768964a6bf6cf46cfe56da",
+  "hashes": {
+    "engine/trainer.py": "ae5259a6f19f4c2b94cb3ba2f230b13b5762f895c16f0ed81dedcf252f927a6a",
+    "engine/validator.py": "9df74d4cecee8be82a6992d89f0b59e79ddf7eeb8c97978b3078d385ca7f9e72",
+    "models/yolo/detect/train.py": "584e9c89f73f4c4ff68e2870c9e0778d254d808c421746c7ad66163b143b36d6",
+    "models/yolo/detect/val.py": "811a23927aab993fcc70e57ac189fdff5b373b27ddf3dd4301990e75f7b52f6d",
+    "nn/modules/head.py": "667a5dc59e89d7a6f042fb94f50cf36456eae4b8e044a867dac9bfb41a5f62ad",
+    "utils/loss.py": "4641dfdcd6851564659c2adda7f75c04c1625f39c7292ec288fdce4fa5e31063",
+    "utils/nms.py": "386cd0e3e38fddef5d434fbcfd58264bedfa37295534e9a2b7174a3436d4db62"
+  }
+}

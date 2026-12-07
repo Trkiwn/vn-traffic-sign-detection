@@ -1,0 +1,23 @@
+{
+  "kaggle": true,
+  "gpus": [
+    {
+      "name": "Tesla T4",
+      "bytes": 15636037632,
+      "free_bytes": 15526068224
+    },
+    {
+      "name": "Tesla T4",
+      "bytes": 15636037632,
+      "free_bytes": 15526068224
+    }
+  ],
+  "nccl": true,
+  "free_gib": 12.586273193359375,
+  "quota_hours": 0,
+  "session_hours": 0,
+  "permissions": "User confirms free GPU access in Kaggle Settings",
+  "budget_authorized": false,
+  "external_snapshot": "Hash-validated files on a separate mount or reattached Kaggle output",
+  "network_required": "Clone and official asset at setup, or attach trusted local copies"
+}

@@ -1,0 +1,491 @@
+{
+  "preprocessing": {
+    "status": "PASS",
+    "run": "/kaggle/working/vgu_yolo26/yolo26x/historical/smoke-a-rebuild-restore-01",
+    "rank_setup": [
+      {
+        "rank": 0,
+        "resume_first_human_epoch": 2,
+        "train_count": 33,
+        "validation_count": 16,
+        "per_device_batch": 2,
+        "rank_samples": 17,
+        "loader_batches": 9,
+        "drop_last": false,
+        "global_sampler_padding": 1,
+        "warmup_batches": 27,
+        "initial_accumulation": 2,
+        "optimizer_groups": [
+          {
+            "label": "weight",
+            "weight_decay": 0.0005,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bn",
+            "weight_decay": 0.0,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bias",
+            "weight_decay": 0.0,
+            "lr": 0.0704234074074074
+          }
+        ],
+        "amp": true,
+        "trainable": 58928688,
+        "criterion": "WeightedDiagnostics",
+        "loss_gains": {
+          "box": 7.5,
+          "cls": 0.5,
+          "dfl": 1.5
+        },
+        "samples_pixel_and_label_verified": 4
+      },
+      {
+        "rank": 1,
+        "resume_first_human_epoch": 2,
+        "train_count": 33,
+        "validation_count": 16,
+        "per_device_batch": 2,
+        "rank_samples": 17,
+        "loader_batches": 9,
+        "drop_last": false,
+        "global_sampler_padding": 1,
+        "warmup_batches": 27,
+        "initial_accumulation": 2,
+        "optimizer_groups": [
+          {
+            "label": "weight",
+            "weight_decay": 0.0005,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bn",
+            "weight_decay": 0.0,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bias",
+            "weight_decay": 0.0,
+            "lr": 0.0704234074074074
+          }
+        ],
+        "amp": true,
+        "trainable": 58928688,
+        "criterion": "WeightedDiagnostics",
+        "loss_gains": {
+          "box": 7.5,
+          "cls": 0.5,
+          "dfl": 1.5
+        },
+        "samples_pixel_and_label_verified": 4
+      }
+    ]
+  },
+  "forward_backward": {
+    "status": "PASS",
+    "run": "/kaggle/working/vgu_yolo26/yolo26x/historical/smoke-a-rebuild-restore-01",
+    "rank_setup": [
+      {
+        "rank": 0,
+        "resume_first_human_epoch": 2,
+        "train_count": 33,
+        "validation_count": 16,
+        "per_device_batch": 2,
+        "rank_samples": 17,
+        "loader_batches": 9,
+        "drop_last": false,
+        "global_sampler_padding": 1,
+        "warmup_batches": 27,
+        "initial_accumulation": 2,
+        "optimizer_groups": [
+          {
+            "label": "weight",
+            "weight_decay": 0.0005,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bn",
+            "weight_decay": 0.0,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bias",
+            "weight_decay": 0.0,
+            "lr": 0.0704234074074074
+          }
+        ],
+        "amp": true,
+        "trainable": 58928688,
+        "criterion": "WeightedDiagnostics",
+        "loss_gains": {
+          "box": 7.5,
+          "cls": 0.5,
+          "dfl": 1.5
+        },
+        "samples_pixel_and_label_verified": 4
+      },
+      {
+        "rank": 1,
+        "resume_first_human_epoch": 2,
+        "train_count": 33,
+        "validation_count": 16,
+        "per_device_batch": 2,
+        "rank_samples": 17,
+        "loader_batches": 9,
+        "drop_last": false,
+        "global_sampler_padding": 1,
+        "warmup_batches": 27,
+        "initial_accumulation": 2,
+        "optimizer_groups": [
+          {
+            "label": "weight",
+            "weight_decay": 0.0005,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bn",
+            "weight_decay": 0.0,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bias",
+            "weight_decay": 0.0,
+            "lr": 0.0704234074074074
+          }
+        ],
+        "amp": true,
+        "trainable": 58928688,
+        "criterion": "WeightedDiagnostics",
+        "loss_gains": {
+          "box": 7.5,
+          "cls": 0.5,
+          "dfl": 1.5
+        },
+        "samples_pixel_and_label_verified": 4
+      }
+    ]
+  },
+  "native_validation": {
+    "status": "PASS",
+    "run": "/kaggle/working/vgu_yolo26/yolo26x/historical/smoke-a-rebuild-restore-01",
+    "rank_setup": [
+      {
+        "rank": 0,
+        "resume_first_human_epoch": 2,
+        "train_count": 33,
+        "validation_count": 16,
+        "per_device_batch": 2,
+        "rank_samples": 17,
+        "loader_batches": 9,
+        "drop_last": false,
+        "global_sampler_padding": 1,
+        "warmup_batches": 27,
+        "initial_accumulation": 2,
+        "optimizer_groups": [
+          {
+            "label": "weight",
+            "weight_decay": 0.0005,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bn",
+            "weight_decay": 0.0,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bias",
+            "weight_decay": 0.0,
+            "lr": 0.0704234074074074
+          }
+        ],
+        "amp": true,
+        "trainable": 58928688,
+        "criterion": "WeightedDiagnostics",
+        "loss_gains": {
+          "box": 7.5,
+          "cls": 0.5,
+          "dfl": 1.5
+        },
+        "samples_pixel_and_label_verified": 4
+      },
+      {
+        "rank": 1,
+        "resume_first_human_epoch": 2,
+        "train_count": 33,
+        "validation_count": 16,
+        "per_device_batch": 2,
+        "rank_samples": 17,
+        "loader_batches": 9,
+        "drop_last": false,
+        "global_sampler_padding": 1,
+        "warmup_batches": 27,
+        "initial_accumulation": 2,
+        "optimizer_groups": [
+          {
+            "label": "weight",
+            "weight_decay": 0.0005,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bn",
+            "weight_decay": 0.0,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bias",
+            "weight_decay": 0.0,
+            "lr": 0.0704234074074074
+          }
+        ],
+        "amp": true,
+        "trainable": 58928688,
+        "criterion": "WeightedDiagnostics",
+        "loss_gains": {
+          "box": 7.5,
+          "cls": 0.5,
+          "dfl": 1.5
+        },
+        "samples_pixel_and_label_verified": 4
+      }
+    ]
+  },
+  "checkpoint": {
+    "status": "PASS",
+    "run": "/kaggle/working/vgu_yolo26/yolo26x/historical/smoke-a-rebuild-restore-01",
+    "rank_setup": [
+      {
+        "rank": 0,
+        "resume_first_human_epoch": 2,
+        "train_count": 33,
+        "validation_count": 16,
+        "per_device_batch": 2,
+        "rank_samples": 17,
+        "loader_batches": 9,
+        "drop_last": false,
+        "global_sampler_padding": 1,
+        "warmup_batches": 27,
+        "initial_accumulation": 2,
+        "optimizer_groups": [
+          {
+            "label": "weight",
+            "weight_decay": 0.0005,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bn",
+            "weight_decay": 0.0,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bias",
+            "weight_decay": 0.0,
+            "lr": 0.0704234074074074
+          }
+        ],
+        "amp": true,
+        "trainable": 58928688,
+        "criterion": "WeightedDiagnostics",
+        "loss_gains": {
+          "box": 7.5,
+          "cls": 0.5,
+          "dfl": 1.5
+        },
+        "samples_pixel_and_label_verified": 4
+      },
+      {
+        "rank": 1,
+        "resume_first_human_epoch": 2,
+        "train_count": 33,
+        "validation_count": 16,
+        "per_device_batch": 2,
+        "rank_samples": 17,
+        "loader_batches": 9,
+        "drop_last": false,
+        "global_sampler_padding": 1,
+        "warmup_batches": 27,
+        "initial_accumulation": 2,
+        "optimizer_groups": [
+          {
+            "label": "weight",
+            "weight_decay": 0.0005,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bn",
+            "weight_decay": 0.0,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bias",
+            "weight_decay": 0.0,
+            "lr": 0.0704234074074074
+          }
+        ],
+        "amp": true,
+        "trainable": 58928688,
+        "criterion": "WeightedDiagnostics",
+        "loss_gains": {
+          "box": 7.5,
+          "cls": 0.5,
+          "dfl": 1.5
+        },
+        "samples_pixel_and_label_verified": 4
+      }
+    ]
+  },
+  "cross_session_recovery": {
+    "status": "PASS",
+    "snapshot": "/kaggle/input/datasets/khangtranvangia/smoke-epoch-1/smoke a epoch 1",
+    "from_epoch": 1,
+    "to_epoch": 2,
+    "projected_hours": 5.397265842710935,
+    "estimated_working_bytes": 6933013375,
+    "mean_staged_png_bytes": 585910.8775510204,
+    "train_scale": 69.60606060606061,
+    "val_scale": 15.9375,
+    "latest_full_bytes": 590507349,
+    "one_candidate_bytes": 118601685,
+    "ranks": [
+      {
+        "rank": 0,
+        "resume_first_human_epoch": 2,
+        "train_count": 33,
+        "validation_count": 16,
+        "per_device_batch": 2,
+        "rank_samples": 17,
+        "loader_batches": 9,
+        "drop_last": false,
+        "global_sampler_padding": 1,
+        "warmup_batches": 27,
+        "initial_accumulation": 2,
+        "optimizer_groups": [
+          {
+            "label": "weight",
+            "weight_decay": 0.0005,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bn",
+            "weight_decay": 0.0,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bias",
+            "weight_decay": 0.0,
+            "lr": 0.0704234074074074
+          }
+        ],
+        "amp": true,
+        "trainable": 58928688,
+        "criterion": "WeightedDiagnostics",
+        "loss_gains": {
+          "box": 7.5,
+          "cls": 0.5,
+          "dfl": 1.5
+        },
+        "samples_pixel_and_label_verified": 4
+      },
+      {
+        "rank": 1,
+        "resume_first_human_epoch": 2,
+        "train_count": 33,
+        "validation_count": 16,
+        "per_device_batch": 2,
+        "rank_samples": 17,
+        "loader_batches": 9,
+        "drop_last": false,
+        "global_sampler_padding": 1,
+        "warmup_batches": 27,
+        "initial_accumulation": 2,
+        "optimizer_groups": [
+          {
+            "label": "weight",
+            "weight_decay": 0.0005,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bn",
+            "weight_decay": 0.0,
+            "lr": 5.303703703703703e-05
+          },
+          {
+            "label": "bias",
+            "weight_decay": 0.0,
+            "lr": 0.0704234074074074
+          }
+        ],
+        "amp": true,
+        "trainable": 58928688,
+        "criterion": "WeightedDiagnostics",
+        "loss_gains": {
+          "box": 7.5,
+          "cls": 0.5,
+          "dfl": 1.5
+        },
+        "samples_pixel_and_label_verified": 4
+      }
+    ],
+    "dataset_fingerprint": "982be2668cb4b74f4dcefa80dbafb0388294574499cad30c92b439604594dbdc",
+    "packages": {
+      "ultralytics": "8.4.189",
+      "pycocotools": "2.0.11",
+      "Pillow": "13.0.0",
+      "numpy": "2.1.3",
+      "torch": "2.11.0+cu130",
+      "torchvision": "0.26.0+cu130",
+      "matplotlib": "3.10.0"
+    },
+    "hardware": [
+      "Tesla T4",
+      "Tesla T4"
+    ],
+    "code_sha256": {
+      "checkpoint.py": "adb393534a175f099d5e3bfb98ec7a4b47bfd2ccf5815f115e7b653c6319d1c0",
+      "core.py": "f64c5ff406d25a048c59b857168c6b911694208febeaca4efef4202f2d8a6a58",
+      "count.py": "ec590328efa97ffcd1449792831574fd812035049bcea2ecbc9d89072ab81752",
+      "data.py": "3d5d8f378be619fb7d3c28b2568434134fea0185cf8691cee2e541e592a3695b",
+      "inference.py": "d8a9a656aaf2638decb05018a6d0fb09c838cac5c48742363345dfc9b3ca987d",
+      "research.py": "33be20b3d28fcb9f866b159e36762868e3763547fd7e62e83a15328f4d3af2d3",
+      "run.py": "ca813bfded4e60b9861c54c13030aa810f860996cc7e1643f9edb294e7b60c85",
+      "speed.py": "00d45f045848f76507f9a9d744f100b358143ea5662a7a4ac9590f190eedd0c0",
+      "training.py": "99bbe1f5e429965822e0944fc6f1a62fae4baa8d66786372aa5f09295b83f4be",
+      "visuals.py": "be124ba3ea4a1cdc8bb1fde5431e9570c7e6ddd33bb0b1d177db549bcea66a34",
+      "worker.py": "815addf00d549d937e81e0bf90ab3d93899d4bf15ed064e901297988d2146413"
+    }
+  },
+  "environment": {
+    "status": "PASS",
+    "packages": {
+      "ultralytics": "8.4.189",
+      "pycocotools": "2.0.11",
+      "Pillow": "13.0.0",
+      "numpy": "2.1.3",
+      "torch": "2.11.0+cu130",
+      "torchvision": "0.26.0+cu130",
+      "matplotlib": "3.10.0"
+    }
+  },
+  "source": {
+    "status": "PASS",
+    "git": "ef8f563e581c450ea55fe9c8ebfc3964d2a651bb",
+    "initializer": "9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92",
+    "ultralytics": "953b4939c2e0333b5c768964a6bf6cf46cfe56da"
+  },
+  "dataset": {
+    "status": "PASS",
+    "fingerprint": "982be2668cb4b74f4dcefa80dbafb0388294574499cad30c92b439604594dbdc"
+  },
+  "resource_budget": {
+    "status": "PASS",
+    "remaining_estimate_hours": 5.397265842710934,
+    "segment_estimate_hours": 5.397265842710934,
+    "quota_hours": 26.0,
+    "session_hours": 8.0
+  },
+  "full_training": {
+    "status": "PASS",
+    "run": "/kaggle/working/vgu_yolo26/yolo26x/historical/yolo26x-track-a-full-01"
+  }
+}
